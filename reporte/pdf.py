@@ -144,6 +144,26 @@ def _es_titulo_o_fecha(linea: str) -> bool:
             or bool(re.fullmatch(r"\d{1,2}[-/]\d{1,2}[-/]\d{2,4}", l)))
 
 
+_NUMERO_TABLA = r"\d{1,3}(?:\.\d{3})*,\d{2}"
+
+
+def _fila_mat_pegada(linea: str) -> str:
+    """'122.047,000,00122.047,001,00AMORTIGUADOR TRASERO IZQUIERDO O DERMIT-56200A180PMAT'
+    -> 'MIT-56200A180P AMORTIGUADOR TRASERO IZQUIERDO O DER'"""
+    resto = re.sub(r"\s*MAT\s*$", "", linea)
+    resto = re.sub(r"^\s*(?:%s\s*)+" % _NUMERO_TABLA, "", resto)       # importe, dto, precio, uds
+    resto = re.sub(r"^\s*\d{1,3}(?:\.\d{3})*(?:,\d+)?\s*", "", resto) if not re.match(r"^[A-ZÁÉÍÓÚÑ]", resto) else resto
+    # Referencia al final: prefijo de marca de 3 letras + "-" + código (MIT-..., SYG-...)
+    m = re.search(r"([A-Z]{3}-[A-Z0-9][A-Z0-9.\-]*)\s*$", resto)
+    if not m:
+        m = re.search(r"(\S*\d\S*)\s*$", resto)        # código sin prefijo (con algún dígito)
+    if not m:
+        return ""
+    referencia = m.group(1)
+    denominacion = resto[:m.start()].strip()
+    return f"{referencia} {denominacion}".strip()
+
+
 def extraer_repuestos_garantias(texto: str) -> list:
     """Filas de tipo MAT (repuestos) de Garantías -> ["código - denominación", ...].
 
@@ -176,7 +196,17 @@ def extraer_repuestos_garantias(texto: str) -> list:
         if fila not in vistos:
             vistos.add(fila)
             repuestos.append(fila)
-    if not repuestos and re.search(r"(?m)^\s*MAT\s*$", texto):
+    # Otra forma en que algunas versiones de la librería entregan el PDF: cada fila de la
+    # tabla en UNA línea, sin espacios entre columnas, p. ej.
+    #   "122.047,000,00122.047,001,00AMORTIGUADOR TRASERO IZQUIERDO O DERMIT-56200A180PMAT"
+    for linea in lineas:
+        if linea.upper() == "MAT" or not re.search(r"MAT\s*$", linea):
+            continue
+        fila = _fila_mat_pegada(linea)
+        if fila and fila not in vistos:
+            vistos.add(fila)
+            repuestos.append(fila)
+    if not repuestos and re.search(r"MAT\s*$", texto, re.M):
         logger.warning("Hay filas MAT en Garantías pero no se pudo leer el repuesto. Texto: "
                        + texto[:1500].replace("\n", " | "))
     return repuestos
