@@ -881,6 +881,17 @@ st.caption(
     "💾 Todo se guarda solo como borrador en este navegador."
 )
 
+if HAY_PDFS:
+    with st.expander("🔍 Ver el texto leído de los PDF (para revisar si algo no se rellenó)"):
+        st.caption("Es el texto tal como la app lo lee. Si un campo queda vacío y el dato sí está aquí, "
+                   "copia este texto y envíalo para ajustar la lectura.")
+        if clasificacion["pdf_garantias"]:
+            st.text_area("Trabajo en Garantías", clasificacion["pdf_garantias"], height=160,
+                         key=f"texto_leido_garantias_{firma_pdfs[:8]}", disabled=True)
+        if clasificacion["pdf_orden"]:
+            st.text_area("Orden de Trabajo", clasificacion["pdf_orden"], height=160,
+                         key=f"texto_leido_orden_{firma_pdfs[:8]}", disabled=True)
+
 with st.container(border=True):
     st.text_area(
         "1) ¿Cuál fue la queja del cliente?",

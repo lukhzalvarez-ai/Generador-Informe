@@ -3,6 +3,7 @@ los valores sugeridos para cada celda. Misma lógica de extracción original."""
 
 import io
 import re
+import unicodedata
 
 from .config import (logger, MAPA_CONCESIONARIOS, ETIQUETAS_BLOQUE_DIAGNOSTICO, CAMPOS_CRITICOS)
 
@@ -131,46 +132,52 @@ def _parece_referencia(linea: str) -> bool:
     return bool(linea) and " " not in linea.strip() and any(c.isdigit() for c in linea)
 
 
-def extraer_repuestos_garantias(texto: str) -> list:
-    """Filas de tipo MAT (repuestos) de la tabla de Garantías -> ["código - denominación", ...].
+# Títulos de la tabla de Garantías: nunca son parte del nombre de un repuesto
+_TITULOS_TABLA = {"referencia", "tipo", "denominación", "denominacion", "causa", "núm.", "num.", "uds.",
+                  "precio", "dto.%", "importe", "fecha reparación", "fecha reparacion", "mo", "mat"}
 
-    Más tolerante que la versión original:
-      - recorre TODAS las tablas del PDF (si la tabla sigue en otra página, también la lee),
-        no solo hasta el primer "Fecha Reparación";
-      - si no encuentra el encabezado de la tabla, busca las filas MAT en todo el texto;
-      - distingue el código de la denominación aunque vengan en otro orden, y une las
-        denominaciones largas que el PDF corta en dos líneas.
+
+def _es_titulo_o_fecha(linea: str) -> bool:
+    l = linea.strip().lower()
+    l_sin_tilde = unicodedata.normalize("NFKD", l).encode("ascii", "ignore").decode()
+    return (l in _TITULOS_TABLA or l_sin_tilde in _TITULOS_TABLA or l_sin_tilde.startswith("fecha")
+            or bool(re.fullmatch(r"\d{1,2}[-/]\d{1,2}[-/]\d{2,4}", l)))
+
+
+def extraer_repuestos_garantias(texto: str) -> list:
+    """Filas de tipo MAT (repuestos) de Garantías -> ["código - denominación", ...].
+
+    No depende de dónde quede "Fecha Reparación" ni de en qué página siga la tabla
+    (eso cambia según la versión de la librería que lee el PDF): busca cada línea "MAT"
+    en todo el texto y toma, justo encima, el código y la denominación del repuesto.
+    Distingue el código del nombre aunque vengan en otro orden y une nombres en 2 líneas.
     """
     if not texto:
         return []
-    bloques = [m.group(1) for m in re.finditer(
-        r"Referencia\s*\n\s*Tipo\s*([\s\S]*?)(?=Fecha\s*Reparaci|Referencia\s*\n\s*Tipo|\Z)", texto)]
-    if not bloques:
-        bloques = [texto]
+    lineas = [l.strip() for l in texto.split("\n")]
     repuestos, vistos = [], set()
-    for bloque in bloques:
-        lineas = [l.strip() for l in bloque.split("\n")]
-        for i, linea in enumerate(lineas):
-            if linea.upper() != "MAT":
-                continue
-            # Hacia atrás desde "MAT": líneas de texto hasta la fila anterior (números o vacío)
-            previas = []
-            j = i - 1
-            while j >= 0 and lineas[j] and not _es_linea_numerica(lineas[j]) and lineas[j].upper() not in ("MAT", "MO"):
-                previas.insert(0, lineas[j])
-                j -= 1
-            if not previas:
-                continue
-            refs = [x for x in previas if _parece_referencia(x)]
-            referencia = refs[-1] if refs else previas[-1]
-            denominacion = " ".join(x for x in previas if x is not referencia).strip()
-            if not denominacion:
-                logger.warning(f"Fila de repuesto sin denominación ({referencia}); se usa solo el código.")
-            codigo = referencia.split("-", 1)[1].strip() if "-" in referencia else referencia
-            fila = f"{codigo} - {denominacion}" if denominacion else codigo
-            if fila not in vistos:
-                vistos.add(fila)
-                repuestos.append(fila)
+    for i, linea in enumerate(lineas):
+        if linea.upper() != "MAT":
+            continue
+        previas = []
+        j = i - 1
+        while (j >= 0 and len(previas) < 4 and lineas[j] and not _es_linea_numerica(lineas[j])
+               and not _es_titulo_o_fecha(lineas[j])):
+            previas.insert(0, lineas[j])
+            j -= 1
+        if not previas:
+            continue
+        refs = [x for x in previas if _parece_referencia(x)]
+        referencia = refs[-1] if refs else previas[-1]
+        denominacion = " ".join(x for x in previas if x is not referencia).strip()
+        codigo = referencia.split("-", 1)[1].strip() if "-" in referencia else referencia
+        fila = f"{codigo} - {denominacion}" if denominacion else codigo
+        if fila not in vistos:
+            vistos.add(fila)
+            repuestos.append(fila)
+    if not repuestos and re.search(r"(?m)^\s*MAT\s*$", texto):
+        logger.warning("Hay filas MAT en Garantías pero no se pudo leer el repuesto. Texto: "
+                       + texto[:1500].replace("\n", " | "))
     return repuestos
 
 
