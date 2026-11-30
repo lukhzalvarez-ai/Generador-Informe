@@ -126,6 +126,54 @@ def _es_linea_numerica(linea: str) -> bool:
     return bool(re.fullmatch(r"[\d.,\s]+", linea))
 
 
+def _parece_referencia(linea: str) -> bool:
+    """Código de repuesto: una sola 'palabra' con al menos un dígito (p. ej. SYG-6711800701)."""
+    return bool(linea) and " " not in linea.strip() and any(c.isdigit() for c in linea)
+
+
+def extraer_repuestos_garantias(texto: str) -> list:
+    """Filas de tipo MAT (repuestos) de la tabla de Garantías -> ["código - denominación", ...].
+
+    Más tolerante que la versión original:
+      - recorre TODAS las tablas del PDF (si la tabla sigue en otra página, también la lee),
+        no solo hasta el primer "Fecha Reparación";
+      - si no encuentra el encabezado de la tabla, busca las filas MAT en todo el texto;
+      - distingue el código de la denominación aunque vengan en otro orden, y une las
+        denominaciones largas que el PDF corta en dos líneas.
+    """
+    if not texto:
+        return []
+    bloques = [m.group(1) for m in re.finditer(
+        r"Referencia\s*\n\s*Tipo\s*([\s\S]*?)(?=Fecha\s*Reparaci|Referencia\s*\n\s*Tipo|\Z)", texto)]
+    if not bloques:
+        bloques = [texto]
+    repuestos, vistos = [], set()
+    for bloque in bloques:
+        lineas = [l.strip() for l in bloque.split("\n")]
+        for i, linea in enumerate(lineas):
+            if linea.upper() != "MAT":
+                continue
+            # Hacia atrás desde "MAT": líneas de texto hasta la fila anterior (números o vacío)
+            previas = []
+            j = i - 1
+            while j >= 0 and lineas[j] and not _es_linea_numerica(lineas[j]) and lineas[j].upper() not in ("MAT", "MO"):
+                previas.insert(0, lineas[j])
+                j -= 1
+            if not previas:
+                continue
+            refs = [x for x in previas if _parece_referencia(x)]
+            referencia = refs[-1] if refs else previas[-1]
+            denominacion = " ".join(x for x in previas if x is not referencia).strip()
+            if not denominacion:
+                logger.warning(f"Fila de repuesto sin denominación ({referencia}); se usa solo el código.")
+            codigo = referencia.split("-", 1)[1].strip() if "-" in referencia else referencia
+            fila = f"{codigo} - {denominacion}" if denominacion else codigo
+            if fila not in vistos:
+                vistos.add(fila)
+                repuestos.append(fila)
+    return repuestos
+
+
 def extraer_datos_from_garantias_pdf(texto_completo: str) -> dict:
     datos_garantias = {
         "queja_cliente_garantias": "",
@@ -161,26 +209,11 @@ def extraer_datos_from_garantias_pdf(texto_completo: str) -> dict:
         else:
             logger.warning("No se pudo extraer el bloque de diagnóstico técnico de Garantías.")
 
-        tabla_match = re.search(r"Referencia\s*\n\s*Tipo\s*([\s\S]*?)Fecha Reparación", texto_completo, re.DOTALL)
-        if tabla_match:
-            lineas_tabla = [l.strip() for l in tabla_match.group(1).split("\n")]
-            pares_repuestos = []
-            for i, linea in enumerate(lineas_tabla):
-                if linea.upper() != "MAT":
-                    continue
-                referencia = lineas_tabla[i - 1] if i - 1 >= 0 else ""
-                denominacion = lineas_tabla[i - 2] if i - 2 >= 0 else ""
-                if not referencia or not denominacion:
-                    logger.warning(f"Fila de repuesto incompleta cerca de la línea {i}; se omite.")
-                    continue
-                codigo = referencia.split("-", 1)[1].strip() if "-" in referencia else referencia
-                pares_repuestos.append(f"{codigo} - {denominacion}")
-            if pares_repuestos:
-                datos_garantias["repuestos_usados_garantias"] = "\n".join(pares_repuestos)
-            else:
-                logger.warning("No se encontraron filas de tipo 'MAT' (repuestos) en Garantías.")
+        repuestos = extraer_repuestos_garantias(texto_completo)
+        if repuestos:
+            datos_garantias["repuestos_usados_garantias"] = "\n".join(repuestos)
         else:
-            logger.warning("No se pudo extraer la tabla de repuestos de Garantías.")
+            logger.warning("No se encontraron filas de tipo 'MAT' (repuestos) en Garantías.")
 
     except Exception as e:
         logger.error(f"Error inesperado al parsear Trabajo en Garantías: {e}")
