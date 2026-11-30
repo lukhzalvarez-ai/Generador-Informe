@@ -868,6 +868,18 @@ for _campo in CELDAS_EXCEL:
 if HAY_PDFS and st.session_state.get("firma_pdfs") != firma_pdfs:
     cargar_en_formulario(valores_pdf)
     st.session_state["firma_pdfs"] = firma_pdfs
+    st.session_state["ultimos_valores_pdf"] = dict(valores_pdf)
+elif HAY_PDFS:
+    # Mismos PDF, pero la lectura cambió (p. ej. la app se actualizó y ahora encuentra un
+    # dato que antes no): se completa el campo SOLO si sigue vacío o con lo leído antes,
+    # para no pisar lo que el usuario escribió.
+    _ultimos = st.session_state.get("ultimos_valores_pdf", {})
+    for _campo in CELDAS_EXCEL:
+        _nuevo = valores_pdf.get(_campo, "") or ""
+        _viejo = _ultimos.get(_campo, "") or ""
+        if _nuevo and _nuevo != _viejo and (st.session_state.get(f"campo_{_campo}") or "") in ("", _viejo):
+            st.session_state[f"campo_{_campo}"] = _nuevo
+    st.session_state["ultimos_valores_pdf"] = dict(valores_pdf)
 
 col_tit, col_btn = st.columns([4, 1])
 with col_tit:

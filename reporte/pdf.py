@@ -170,8 +170,9 @@ def extraer_repuestos_garantias(texto: str) -> list:
         refs = [x for x in previas if _parece_referencia(x)]
         referencia = refs[-1] if refs else previas[-1]
         denominacion = " ".join(x for x in previas if x is not referencia).strip()
-        codigo = referencia.split("-", 1)[1].strip() if "-" in referencia else referencia
-        fila = f"{codigo} - {denominacion}" if denominacion else codigo
+        # Formato pedido: referencia completa (con prefijo de marca) + espacio + denominación,
+        # p. ej. "MIT-56200A180P AMORTIGUADOR TRASERO IZQUIERDO O DER"
+        fila = f"{referencia} {denominacion}".strip()
         if fila not in vistos:
             vistos.add(fila)
             repuestos.append(fila)
