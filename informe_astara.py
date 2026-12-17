@@ -752,18 +752,6 @@ if clasificacion["imagenes"]:
         "↺ ↻ para rotar · ✂️ para recortar · 🗑️ para dejarla fuera. "
         "Los cambios se aplican al generar el informe."
     )
-    g1, g2, g3, _ = st.columns([1.3, 1.3, 1.3, 2])
-    g1.button("📐 Encuadrar todas", on_click=encuadrar_todas, args=(FOTOS_INFORME,),
-              use_container_width=True,
-              help="Recorta de una vez todas las fotos a la forma del recuadro del informe (centradas), "
-                   "para que no salgan estiradas. Las que ya recortaste a mano no se modifican. "
-                   "Después puedes ajustar cualquiera con ✂️.")
-    g2.button("🧹 Quitar todos los recortes", on_click=quitar_recortes_todas,
-              args=(FOTOS_INFORME,), use_container_width=True)
-    g3.button("🔤 Ordenar por nombre", on_click=ordenar_por_nombre,
-              args=(clasificacion["imagenes"],), use_container_width=True,
-              help="Vuelve al orden original (1, 2, 3… y luego el resto por nombre).")
-
     # ---- Editor de recorte (una foto a la vez) ----
     clave_abierta = st.session_state.get("foto_en_recorte")
     archivo_en_recorte = next((a for a in FOTOS_INFORME if clave_foto(a) == clave_abierta), None)
