@@ -101,20 +101,26 @@ def tamano(archivo) -> int:
     return t if isinstance(t, int) else len(archivo.getvalue())
 
 
-def huella(archivo) -> str:
-    """Identificador rápido de un archivo: nombre + tamaño + md5 del primer y
-    último bloque de 64 KB. Sirve de clave de caché sin procesar los 5-10 MB
-    de cada foto en cada clic (eso era lo que hacía lenta la página)."""
+def huella_contenido(archivo) -> str:
+    """SHA-256 completo, reutilizado mientras el archivo subido siga intacto."""
     datos = archivo.getvalue()
-    md5 = hashlib.md5(datos[:65536])
-    md5.update(datos[-65536:])
-    return f"{archivo.name}|{len(datos)}|{md5.hexdigest()}"
+    previo = getattr(archivo, "_astara_huella", None)
+    if previo is not None and previo[0] is datos:
+        return previo[1]
+    digest = hashlib.sha256(datos).hexdigest()
+    try:
+        archivo._astara_huella = (datos, digest)
+    except AttributeError:
+        pass
+    return digest
+
+
+def huella(archivo) -> str:
+    return f"{archivo.name}|{tamano(archivo)}|{huella_contenido(archivo)}"
 
 
 def clave_foto(archivo) -> str:
-    """Identificador de una foto subida (nombre + tamaño), para guardar sus
-    ediciones aunque Streamlit vuelva a ejecutar la página."""
-    return f"{archivo.name}|{tamano(archivo)}"
+    return huella(archivo)
 
 
 def normalizar_nombre_archivo(nombre: str) -> str:
@@ -158,7 +164,7 @@ def clasificar_archivos_subidos(archivos_subidos: list, leer_pdf=None, es_imagen
     y se queda SOLO con:
       - el PDF llamado 'Orden de Trabajo'
       - el PDF llamado 'Trabajo en Garantías'
-      - las fotos (jpg, jpeg, png, webp, heic, ...), sin repetir nombre
+      - las fotos (jpg, jpeg, png, webp, heic, ...), sin repetir nombre y contenido idénticos
     Todo lo demás (otros PDF, Excel, Word, etc.) se ignora y se informa.
     Si se sube más de un PDF con el mismo nombre, se usa el primero.
 
@@ -193,7 +199,7 @@ def clasificar_archivos_subidos(archivos_subidos: list, leer_pdf=None, es_imagen
             continue
 
         if ext in EXTENSIONES_IMAGEN:
-            clave = nombre.lower()
+            clave = (nombre.lower(), huella_contenido(archivo))
             if clave in vistos_imagenes or not es_imagen(archivo):
                 resultado["ignorados"].append(nombre)
                 continue
