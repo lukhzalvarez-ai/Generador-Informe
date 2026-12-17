@@ -672,10 +672,11 @@ def _editor_recorte(archivo) -> None:
              "así no sale estirada. Marca esto para recortar con cualquier forma.",
     )
     st.caption("Arrastra las **esquinas** del recuadro amarillo para agrandarlo o achicarlo y "
-               "arrástralo desde el **centro** para moverlo. Luego pulsa *Aplicar recorte*.")
+               "arrástralo desde el **centro** para moverlo. Luego pulsa *Aplicar recorte* o Enter con el recuadro enfocado. Flechas: mover; Mayús + flechas: mover más rápido.")
 
     recortador = componente_recortador()
     crop = None
+    aplicar_teclado = False
     if recortador is not None:
         valor = recortador(
             src=data_url_editor(archivo, rot), w=w, h=h,
@@ -686,6 +687,7 @@ def _editor_recorte(archivo) -> None:
         )
         if isinstance(valor, dict) and all(k in valor for k in ("l", "t", "r", "b")):
             crop = (valor["l"], valor["t"], valor["r"], valor["b"])
+            aplicar_teclado = valor.get("aplicar") is True
     modo_guardado = "libre_arrastre" if libre else "arrastre"
 
     # Plan B por si el recortador no se muestra en algún navegador
@@ -698,6 +700,10 @@ def _editor_recorte(archivo) -> None:
             crop = calcular_encuadre(w, h, zoom / 100, px / 100, py / 100)
             modo_guardado = "encuadre"
             st.image(dibujar_marco(base, crop), width=420)
+
+    if aplicar_teclado and crop and not usar_sl:
+        guardar_recorte(clave, crop, {"modo": modo_guardado})
+        st.rerun()
 
     if crop:
         c1, _ = st.columns([1, 2])
