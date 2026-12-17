@@ -47,9 +47,9 @@ HTML_RECORTADOR = r"""<!DOCTYPE html>
     caja.style.left = r.x + "px"; caja.style.top = r.y + "px";
     caja.style.width = r.w + "px"; caja.style.height = r.h + "px";
   }
-  function enviarValor(aplicar) {
+  function enviarValor(accion) {
     enviar("streamlit:setComponentValue", {dataType: "json", value: {
-      l: r.x / W, t: r.y / H, r: (r.x + r.w) / W, b: (r.y + r.h) / H, aplicar: aplicar === true}});
+      l: r.x / W, t: r.y / H, r: (r.x + r.w) / W, b: (r.y + r.h) / H, accion: accion || null}});
   }
   function ajustarAspecto() {          // fuerza la forma y lo deja dentro de la foto
     if (aspecto) {
@@ -65,7 +65,6 @@ HTML_RECORTADOR = r"""<!DOCTYPE html>
   }
   function iniciar(e) {
     e.preventDefault(); e.stopPropagation(); zona.focus({preventScroll:true});
-    zona.focus({preventScroll: true});
     var esquina = e.target.getAttribute("data-c");
     var p = punto(e);
     arrastre = {esquina: esquina, p0: p, r0: {x: r.x, y: r.y, w: r.w, h: r.h}};
@@ -100,32 +99,21 @@ HTML_RECORTADOR = r"""<!DOCTYPE html>
   }
   function soltar() { if (arrastre) { arrastre = null; enviarValor(); } }
 
-  zona.addEventListener("keydown", function(e) {
-    if (!W || !H || arrastre || e.repeat && e.key === "Enter") return;
-    if (e.key === "Enter") { e.preventDefault(); enviarValor(true); return; }
-    var paso = e.shiftKey ? 10 : 1;
-    var delta = {ArrowLeft: [-paso,0], ArrowRight: [paso,0], ArrowUp: [0,-paso], ArrowDown: [0,paso]}[e.key];
-    if (!delta) return;
-    e.preventDefault();
-    r.x = Math.max(0, Math.min(W-r.w, r.x+delta[0]));
-    r.y = Math.max(0, Math.min(H-r.h, r.y+delta[1]));
-    pintar(); enviarValor();
-  });
-  zona.addEventListener("keydown", function(e) {
-    if (!W || !H || e.ctrlKey || e.altKey || e.metaKey) return;
+  document.addEventListener("keydown", function(e) {
+    if (!W || !H || arrastre || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.key === "Enter" || e.key === "Escape") {
-      e.preventDefault(); e.stopPropagation();
+      e.preventDefault(); e.stopImmediatePropagation();
       enviarValor(e.key === "Enter" ? "aplicar" : "cancelar");
       return;
     }
     var paso = e.shiftKey ? 10 : 2;
-    var d = {"ArrowLeft": [-paso,0], "ArrowRight": [paso,0], "ArrowUp": [0,-paso], "ArrowDown": [0,paso]}[e.key];
+    var d = {ArrowLeft: [-paso,0], ArrowRight: [paso,0], ArrowUp: [0,-paso], ArrowDown: [0,paso]}[e.key];
     if (!d) return;
-    e.preventDefault(); e.stopPropagation();
+    e.preventDefault();
     r.x = Math.max(0, Math.min(W-r.w,r.x+d[0]));
     r.y = Math.max(0, Math.min(H-r.h,r.y+d[1]));
     pintar(); enviarValor();
-  });
+  }, true);
   caja.addEventListener("pointerdown", iniciar);
   window.addEventListener("pointermove", mover);
   window.addEventListener("pointerup", soltar);
@@ -302,7 +290,7 @@ def declarar_componente(nombre: str, html: str):
 
 
 def recortador():
-    return declarar_componente("astara_recortador", HTML_RECORTADOR)
+    return declarar_componente("astara_recortador_v3", HTML_RECORTADOR)
 
 
 def ordenador():
