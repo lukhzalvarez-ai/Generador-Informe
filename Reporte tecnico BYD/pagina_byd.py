@@ -60,7 +60,7 @@ from byd.factura import factura_a_imagenes, miniatura as miniatura_factura  # no
 from byd.previo import es_informe_byd, leer_informe_byd  # noqa: E402
 from byd.archivos import ArchivoEnMemoria  # noqa: E402
 from byd.archivos import (  # noqa: E402
-    clasificar_archivos_subidos, clave_foto, huella, _es_imagen_valida, es_zip, expandir_zip,
+    clasificar_archivos_subidos, clave_foto, huella, huella_contenido, _es_imagen_valida, es_zip, expandir_zip,
 )
 from byd.imagenes import (abrir_normalizada, aplicar_edicion, calcular_encuadre, dibujar_marco,  # noqa: E402
                           encuadre_relleno, tamano_orientado)
@@ -438,7 +438,7 @@ def _sincronizar_fotos(imagenes: list) -> tuple:
     vistos = {}
     for c in orden:
         if c not in hashes:
-            hashes[c] = hashlib.md5(por_clave[c].getvalue()).hexdigest()
+            hashes[c] = huella_contenido(por_clave[c])
         h = hashes[c]
         if h in vistos and c not in revisadas and c not in excluidas:
             excluidas[c] = f"duplicada: idéntica a {por_clave[vistos[h]].name}"
@@ -1055,6 +1055,10 @@ if generar:
             st.error(f"No se pudo generar el Service Report: {e}")
             logger.error(f"Error generando el Service Report BYD: {e}")
             excel_bytes = None
+
+    if excel_bytes and n_insertadas != n_fotos:
+        st.error(f"Informe incompleto: se insertaron {n_insertadas} de {n_fotos} fotografías. Descarga cancelada.")
+        excel_bytes = None
 
     if excel_bytes:
         if faltantes:
