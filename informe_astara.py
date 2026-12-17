@@ -30,7 +30,7 @@ import pandas as pd
 import sys
 from pathlib import Path as _Path
 
-from interfaz import aplicar_estilo, encabezado, navegacion, ancla, estados, estado_pdf, indicador_peso
+from interfaz import aplicar_estilo, encabezado, estados, estado_pdf, indicador_peso
 
 # Al actualizar la app desde GitHub, Streamlit vuelve a ejecutar esta página pero puede
 # conservar en memoria la versión ANTERIOR del paquete 'reporte' (y fallar con errores como
@@ -161,7 +161,7 @@ def expandir_subidos(archivos: list) -> tuple:
 aplicar_estilo("astara")
 encabezado("astara", "Reporte Técnico Astara",
            "Carga los documentos y fotografías del vehículo, revisa los datos y genera el reporte de falla.")
-navegacion("astara")
+
 
 PLANTILLA_PREDETERMINADA_DISPONIBLE = cargar_plantilla_predeterminada() is not None
 
@@ -272,7 +272,6 @@ if _por_adjuntar:
     st.info("📎 Borrador recuperado. Vuelve a adjuntar estos archivos (las fotos retoman su orden y "
             "recortes al subirlas): " + ", ".join(f"`{n}`" for n in _por_adjuntar))
 
-ancla("astara", "archivos")
 st.markdown("#### Carga de archivos")
 _col_carga, _col_reset = st.columns([4, 1])
 with _col_reset:
@@ -580,7 +579,6 @@ else:
     _dialogo_recorte = None
 
 
-ancla("astara", "fotos")
 st.markdown("#### Fotos del informe")
 if not clasificacion["imagenes"]:
     st.caption("Aún no hay fotos adjuntas. Puedes generar el informe sin ellas.")
@@ -722,7 +720,6 @@ elif HAY_PDFS:
             st.session_state[f"campo_{_campo}"] = _nuevo
     st.session_state["ultimos_valores_pdf"] = dict(valores_pdf)
 
-ancla("astara", "datos")
 col_tit, col_btn = st.columns([4, 1])
 with col_tit:
     st.markdown("#### Datos del informe")
@@ -787,7 +784,6 @@ with st.container(border=True):
         for i, campo in enumerate(CAMPOS_DATOS_GENERALES):
             cols[i % 3].text_input(ETIQUETAS_CAMPOS[campo], key=f"campo_{campo}")
 
-    ancla("astara", "generar")
     generar = st.button("⚙️ Generar Reporte Técnico Astara", type="primary",
                         use_container_width=True, key="generar_astara")
 

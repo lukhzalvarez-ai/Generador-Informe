@@ -33,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))   # para importar el pa
 _raiz_ui = str(Path(__file__).resolve().parents[1])
 if _raiz_ui not in sys.path:
     sys.path.insert(0, _raiz_ui)
-from interfaz import aplicar_estilo, encabezado, navegacion, ancla, estados, estado_pdf, indicador_peso
+from interfaz import aplicar_estilo, encabezado, estados, estado_pdf, indicador_peso
 
 # Al actualizar la app desde GitHub, Streamlit vuelve a ejecutar esta página pero puede
 # conservar en memoria la versión ANTERIOR del paquete 'byd' (y fallar con errores como
@@ -195,7 +195,7 @@ def expandir_subidos(archivos: list) -> tuple:
 aplicar_estilo("byd")
 encabezado("byd", "Service Report BYD",
            "Prepara el informe en inglés con documentos, fotografías, factura o un Service Report anterior.")
-navegacion("byd")
+
 
 PLANTILLA_DISPONIBLE = cargar_plantilla() is not None
 
@@ -311,7 +311,6 @@ if _por_adjuntar:
     st.info("📎 Borrador recuperado. Vuelve a adjuntar estos archivos (las fotos retoman su orden y "
             "recortes al subirlas): " + ", ".join(f"`{n}`" for n in _por_adjuntar))
 
-ancla("byd", "archivos")
 st.markdown("#### Carga de archivos")
 _col_carga, _col_reset = st.columns([4, 1])
 with _col_reset:
@@ -642,7 +641,6 @@ if PREVIO and PREVIO["facturas"] and PREVIO["factura_por_forma"] and not clasifi
                 value=True, key=K("previo_factura_ok"),
                 help="Se reconoció por su forma (el informe es de antes de la marca interna). "
                      "Desmárcalo si en realidad es una foto: pasará a la grilla de fotos.")
-ancla("byd", "fotos")
 st.markdown("#### Fotos del Service Report")
 if not clasificacion["imagenes"]:
     st.caption("Aún no hay fotos adjuntas. Puedes generar el informe sin ellas.")
@@ -882,7 +880,6 @@ if HAY_PDFS and st.session_state.get(K("firma_pdfs")) != firma_pdfs:
         cargar_lo_leido(VALORES_PDF)
     st.session_state[K("firma_pdfs")] = firma_pdfs
 
-ancla("byd", "datos")
 col_tit, col_btn = st.columns([4, 1])
 with col_tit:
     st.markdown("#### Datos del Service Report")
@@ -929,7 +926,6 @@ with st.container(border=True):
     ed_rep = st.data_editor(st.session_state[K("df_rep")], num_rows="dynamic", hide_index=True,
                             use_container_width=True, key=K("ed_rep"))
 
-    ancla("byd", "generar")
     generar = st.button("⚙️ Generar Service Report BYD", type="primary", use_container_width=True,
                         key=K("generar"))
 

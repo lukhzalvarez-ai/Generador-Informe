@@ -49,15 +49,6 @@ _CSS = """
 .rp-hero-logo { display: grid; place-items: center; width: 148px; min-height: 64px;
     background: #FFF; border-radius: 9px; padding: 10px 14px; }
 .rp-hero-logo img { max-width: 100%; max-height: 44px; object-fit: contain; }
-.rp-nav { display: flex; flex-wrap: wrap; gap: .45rem; margin: .1rem 0 .6rem; }
-.rp-nav a { display: inline-flex; gap: .35rem; align-items: center; text-decoration: none !important;
-    background: var(--rp-panel); border: 1px solid var(--rp-border); border-radius: 8px;
-    padding: .55rem .85rem; color: #E6ECF7 !important; font-size: .85rem; }
-.rp-nav a:hover, .rp-nav a:focus-visible {
-    color: var(--rp-highlight) !important; border-color: var(--rp-accent);
-}
-.rp-nav a:focus-visible { outline: 2px solid var(--rp-highlight); outline-offset: 2px; }
-.rp-anchor { scroll-margin-top: 5rem; height: 1px; }
 .stApp h4 { color: #F1F5F9 !important; font-weight: 650; font-size: 1.15rem; }
 [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] * {
     color: #B6C1D1 !important;
@@ -141,7 +132,6 @@ button[data-testid="stBaseButton-primaryFormSubmit"] p, button[data-testid="stBa
     .rp-hero { flex-direction: column; align-items: flex-start; gap: .8rem; padding: 1rem; }
     .rp-hero-copy { flex-basis: auto; }
     .rp-hero-logo { width: 112px; min-height: 48px; }
-    .rp-nav a { flex: 1 1 42%; justify-content: center; }
     .rp-home-card .rp-home-copy { min-height: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -177,19 +167,6 @@ def encabezado(marca: str, titulo: str, descripcion: str) -> None:
         f'<div class="rp-hero">{imagen}<div class="rp-hero-copy"><h1>{escape(titulo)}</h1>'
         f'<p>{escape(descripcion)}</p></div></div>', unsafe_allow_html=True,
     )
-
-
-_SECCIONES = (("archivos", "Carga de archivos"), ("fotos", "Fotos"),
-              ("datos", "Datos del informe"), ("generar", "Generar y descargar"))
-
-
-def navegacion(marca: str) -> None:
-    enlaces = "".join(f'<a href="#{marca}-{id_}">{escape(nombre)}</a>' for id_, nombre in _SECCIONES)
-    st.markdown(f'<nav class="rp-nav" aria-label="Secciones del informe">{enlaces}</nav>', unsafe_allow_html=True)
-
-
-def ancla(marca: str, seccion: str) -> None:
-    st.markdown(f'<div class="rp-anchor" id="{marca}-{seccion}"></div>', unsafe_allow_html=True)
 
 
 def estado_pdf(etiqueta: str, nombre: str, texto: str):
