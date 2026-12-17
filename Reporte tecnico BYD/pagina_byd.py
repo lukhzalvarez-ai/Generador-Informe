@@ -706,13 +706,6 @@ if clasificacion["imagenes"]:
                "Cada foto **llena su recuadro**: "
                "la 1 y la 2 arriba; desde la **3**, a todo el ancho en formato 3:2. Se recortan centradas y la "
                "vista previa muestra lo que saldrá; si quieres otro encuadre usa ✂️. ✂️ recortar · ↺ ↻ rotar · 🗑️ dejar fuera.")
-    g2, g3, _ = st.columns([1.3, 1.3, 3.3])
-    g2.button("🧹 Quitar todos los recortes", on_click=quitar_recortes_todas, args=(FOTOS_INFORME,),
-              use_container_width=True, key=K("quitar_recortes"),
-              help="Vuelve todas las fotos al encuadre automático (centrado).")
-    g3.button("🔤 Ordenar por nombre", on_click=ordenar_por_nombre, args=(clasificacion["imagenes"],),
-              use_container_width=True, key=K("ordenar_nombre"))
-
     clave_abierta = st.session_state.get(K("foto_en_recorte"))
     archivo_en_recorte = next((a for a in FOTOS_INFORME if clave_foto(a) == clave_abierta), None)
     if archivo_en_recorte is not None:
