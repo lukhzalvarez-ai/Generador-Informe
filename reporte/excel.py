@@ -106,6 +106,10 @@ def _armar_excel(plantilla_bytes: bytes, valores: dict, imagenes_jpeg: list, nom
     for campo in CAMPOS_TEXTO_LARGO:
         _ajustar_alto_celda_texto(ws, CELDAS_EXCEL[campo], valores.get(campo, ""))
     n_insertadas = insertar_imagenes(ws, imagenes_jpeg, nombres)
+    if imagenes_jpeg:
+        from .config import IMG_START_ROW, IMG_ROW_INCREMENT, IMG_COLUMNS
+        ultima_fila = IMG_START_ROW + ((len(imagenes_jpeg)-1)//len(IMG_COLUMNS)+1)*IMG_ROW_INCREMENT - 1
+        ws.print_area = f'B2:J{max(72, ultima_fila)}'
     buffer = io.BytesIO()
     wb.save(buffer)
     return buffer.getvalue(), n_insertadas
