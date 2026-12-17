@@ -44,9 +44,9 @@ def extraer_datos_pdf(texto_completo: str) -> dict:
         return datos
 
     try:
-        vin_match = re.search(r"VIN\s*[:]?\s*([A-HJ-NPR-Z0-9]{17})", texto_completo, re.IGNORECASE | re.DOTALL)
+        vin_match = re.search(r"VIN\s*[:]?\s*([A-HJ-NPR-Z0-9]{17})(?![A-Z0-9])", texto_completo, re.IGNORECASE | re.DOTALL)
         if vin_match:
-            datos["vin"] = vin_match.group(1)
+            datos["vin"] = vin_match.group(1).upper()
         else:
             logger.warning("No se pudo extraer el VIN del PDF de Orden de Trabajo.")
 
@@ -291,11 +291,11 @@ def extraer_valores(clasificacion: dict) -> dict:
     garantia = clasificacion["pdf_garantias"] or ""
     m = re.search(r"(?im)^\s*RECALL[ \t]+([^\n\r]+)", orden)
     if m:
-        valores["queja_cliente"] = "Cliente informa: " + m.group(1).strip()
+        valores["queja_cliente"] = datos_ot["queja_cliente"] or valores["queja_cliente"] or m.group(1).strip()
     elif datos_ot["queja_cliente"]:
         valores["queja_cliente"] = datos_ot["queja_cliente"]
     m = re.search(r"(?im)^\s*(cambio[ \t]+[^\n\r]+)", garantia)
     if m and not valores["trabajo_realizado"]:
         valores["trabajo_realizado"] = "Trabajo registrado: " + m.group(1).strip()
-    valores["diagnostico_tecnico"] = datos_ot["diagnostico_tecnico"]
+    valores["diagnostico_tecnico"] = datos_ot["diagnostico_tecnico"] or valores["diagnostico_tecnico"]
     return valores
