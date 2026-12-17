@@ -64,7 +64,7 @@ HTML_RECORTADOR = r"""<!DOCTYPE html>
     return {x: e.clientX - b.left, y: e.clientY - b.top};
   }
   function iniciar(e) {
-    e.preventDefault(); e.stopPropagation();
+    e.preventDefault(); e.stopPropagation(); zona.focus({preventScroll:true});
     zona.focus({preventScroll: true});
     var esquina = e.target.getAttribute("data-c");
     var p = punto(e);
@@ -111,6 +111,21 @@ HTML_RECORTADOR = r"""<!DOCTYPE html>
     r.y = Math.max(0, Math.min(H-r.h, r.y+delta[1]));
     pintar(); enviarValor();
   });
+  zona.addEventListener("keydown", function(e) {
+    if (!W || !H || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.key === "Enter" || e.key === "Escape") {
+      e.preventDefault(); e.stopPropagation();
+      enviarValor(e.key === "Enter" ? "aplicar" : "cancelar");
+      return;
+    }
+    var paso = e.shiftKey ? 10 : 2;
+    var d = {"ArrowLeft": [-paso,0], "ArrowRight": [paso,0], "ArrowUp": [0,-paso], "ArrowDown": [0,paso]}[e.key];
+    if (!d) return;
+    e.preventDefault(); e.stopPropagation();
+    r.x = Math.max(0, Math.min(W-r.w,r.x+d[0]));
+    r.y = Math.max(0, Math.min(H-r.h,r.y+d[1]));
+    pintar(); enviarValor();
+  });
   caja.addEventListener("pointerdown", iniciar);
   window.addEventListener("pointermove", mover);
   window.addEventListener("pointerup", soltar);
@@ -135,6 +150,7 @@ HTML_RECORTADOR = r"""<!DOCTYPE html>
     }
     ajustarAspecto();
     img.src = args.src;
+    zona.focus({preventScroll:true});
     pintar();
     enviarValor();
   }
