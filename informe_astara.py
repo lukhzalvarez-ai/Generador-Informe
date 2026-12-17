@@ -56,7 +56,7 @@ from reporte.config import (
 )
 from reporte.pdf import extraer_texto_pdf, extraer_valores, validar_campos_criticos
 from reporte.archivos import (
-    clasificar_archivos_subidos, clave_foto, huella, _es_imagen_valida, es_zip, expandir_zip,
+    clasificar_archivos_subidos, clave_foto, huella, huella_contenido, _es_imagen_valida, es_zip, expandir_zip,
 )
 from reporte.imagenes import (
     abrir_normalizada, aplicar_edicion, calcular_celda_imagen, calcular_encuadre, dibujar_marco,
@@ -500,7 +500,7 @@ def _sincronizar_fotos(imagenes: list) -> tuple:
     vistos = {}
     for c in orden:
         if c not in hashes:
-            hashes[c] = hashlib.md5(por_clave[c].getvalue()).hexdigest()
+            hashes[c] = huella_contenido(por_clave[c])
         h = hashes[c]
         if h in vistos and c not in revisadas and c not in excluidas:
             excluidas[c] = f"duplicada: idéntica a {por_clave[vistos[h]].name}"
@@ -1012,6 +1012,10 @@ if generar:
             st.error(f"No se pudo generar el reporte: {e}")
             logger.error(f"Error generando el reporte: {e}")
             excel_bytes = None
+
+    if excel_bytes and n_insertadas != n_fotos:
+        st.error(f"Informe incompleto: se insertaron {n_insertadas} de {n_fotos} fotografías. No se habilitará la descarga.")
+        excel_bytes = None
 
     if excel_bytes:
         if faltantes:
