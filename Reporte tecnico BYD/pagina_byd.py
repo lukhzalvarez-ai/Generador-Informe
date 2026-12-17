@@ -59,7 +59,7 @@ from byd.config import (  # noqa: E402
     logger, MB, LIMITE_REPORTE_BYTES, N_FOTOS_PRIORITARIAS, CELDAS, ETIQUETAS, EXTENSIONES_IMAGEN,
     TEMPLATE_FILENAME, PAIS_POR_DEFECTO, RECUADROS_FOTO, CAMPOS_MANUALES,
 )
-from byd.pdf import extraer_texto_pdf, extraer_valores_byd  # noqa: E402
+from byd.pdf import extraer_texto_pdf, extraer_valores_byd, discrepancias_documentos  # noqa: E402
 from byd.factura import factura_a_imagenes, miniatura as miniatura_factura  # noqa: E402
 from byd.previo import es_informe_byd, leer_informe_byd  # noqa: E402
 from byd.archivos import ArchivoEnMemoria  # noqa: E402
@@ -129,9 +129,12 @@ def imagen_valida_cache(archivo) -> bool:
 @st.cache_data(show_spinner=False, max_entries=300, ttl=3600)
 def _byd_miniatura(huella_archivo: str, rot: int, crop, lado: int, _datos: bytes) -> bytes:
     img = abrir_normalizada(_datos, lado, {"rot": rot, "crop": crop})
-    buffer = io.BytesIO()
-    img.save(buffer, format="JPEG", quality=80)
-    return buffer.getvalue()
+    try:
+        with io.BytesIO() as buffer:
+            img.save(buffer, format="JPEG", quality=80)
+            return buffer.getvalue()
+    finally:
+        img.close()
 
 
 def miniatura_jpeg(archivo, rot: int, crop, lado: int) -> bytes:
@@ -161,9 +164,12 @@ def base_editor(archivo, rot: int):
 @st.cache_data(show_spinner=False, max_entries=12, ttl=1800)
 def _byd_data_url(huella_archivo: str, rot: int, _datos: bytes) -> str:
     img = _byd_base_editor(huella_archivo, rot, _datos)
-    buffer = io.BytesIO()
-    img.save(buffer, format="JPEG", quality=85)
-    return "data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode()
+    try:
+        with io.BytesIO() as buffer:
+            img.save(buffer, format="JPEG", quality=85)
+            return "data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode()
+    finally:
+        img.close()
 
 
 def data_url_editor(archivo, rot: int) -> str:
@@ -557,6 +563,11 @@ def crop_en_informe(archivo, indice: int, ed: dict):
     return encuadre_relleno(w, h, ed.get("crop"), proporcion_para_indice(indice), libre)
 
 
+def miniatura_informe(archivo, indice: int, ed: dict) -> bytes:
+    """La misma miniatura cacheada sirve para ordenar y para la galería."""
+    return miniatura_jpeg(archivo, ed.get("rot", 0), crop_en_informe(archivo, indice, ed), 480)
+
+
 def quitar_recortes_todas(archivos: list) -> None:
     for archivo in archivos:
         clave = clave_foto(archivo)
@@ -692,7 +703,7 @@ if clasificacion["imagenes"]:
         items, firma = [], []
         for pos, a in enumerate(FOTOS_INFORME):
             ed = _edicion_de(clave_foto(a))
-            mini = miniatura_jpeg(a, ed.get("rot", 0), crop_en_informe(a, pos, ed), 220)
+            mini = miniatura_informe(a, pos, ed)
             items.append({"k": clave_foto(a), "nombre": a.name,
                           "src": "data:image/jpeg;base64," + base64.b64encode(mini).decode()})
             firma.append(f"{clave_foto(a)}:{ed.get('rot', 0)}:{ed.get('crop')}")
@@ -718,7 +729,7 @@ if clasificacion["imagenes"]:
             nombre, ayuda = nombre_recuadro(i, HAY_FACTURA)
             with columnas[j]:
                 try:
-                    st.image(miniatura_jpeg(archivo, ed.get("rot", 0), crop_en_informe(archivo, i, ed), 480),
+                    st.image(miniatura_informe(archivo, i, ed),
                              use_container_width=True)
                 except Exception:
                     st.warning("No se pudo mostrar esta foto.")
@@ -900,6 +911,25 @@ st.caption("📄 = se lee de los PDF (texto tal cual, puedes corregirlo) · ✍�
            "(no viene en los PDF). Lo escrito a mano se conserva aunque cambies los PDF. "
            "💾 Todo se guarda solo como borrador en este navegador.")
 
+if HAY_PDFS:
+    diferencias = discrepancias_documentos(clasificacion["pdf_orden"], clasificacion["pdf_garantias"])
+    if "km" in diferencias:
+        km_ot, km_gt = diferencias["km"]
+        st.warning(f"Discrepancia de kilometraje: Orden de Trabajo {km_ot:,} km · "
+                   f"Garantías {km_gt:,} km".replace(",", "."))
+    if "vin" in diferencias:
+        vin_ot, vin_gt = diferencias["vin"]
+        st.warning(f"Discrepancia VIN: Orden de Trabajo {vin_ot} · Garantías {vin_gt}")
+
+    with st.expander("🔍 Ver el texto leído de los PDF (opcional)"):
+        st.caption("Consulta el texto extraído si algún dato no se rellenó correctamente.")
+        if clasificacion["pdf_orden"]:
+            st.text_area("Orden de Trabajo", clasificacion["pdf_orden"], height=160,
+                         key=K(f"texto_leido_orden_{firma_pdfs[:12]}"), disabled=True)
+        if clasificacion["pdf_garantias"]:
+            st.text_area("Trabajo en Garantías", clasificacion["pdf_garantias"], height=160,
+                         key=K(f"texto_leido_garantias_{firma_pdfs[:12]}"), disabled=True)
+
 with st.container(border=True):
     st.markdown("**✍️ Datos a mano**")
     m1, m2 = st.columns(2)
@@ -1048,7 +1078,8 @@ if generar:
         indicador_peso(info_peso["peso_final_bytes"], LIMITE_REPORTE_BYTES)
         if not info_peso["bajo_limite"]:
             st.error(f"⚠ Aun con la compresión máxima pesa {info_peso['peso_final_bytes'] / MB:.2f} MB. "
-                     "Reduce la cantidad de fotos.")
+                     "Reduce la cantidad de fotos o el tamaño de la factura y vuelve a generar. "
+                     "La descarga está deshabilitada.")
 
         st.markdown("#### 👀 Vista previa de los datos")
         st.dataframe(pd.DataFrame([{"Campo": ("✍️ " if c in CAMPOS_MANUALES else "📄 ") + ETIQUETAS[c],
@@ -1060,7 +1091,9 @@ if generar:
         numero = valores.get("report_number", "").replace("/", "-").strip()
         nombre_archivo = f"Service Report BYD{' - ' + numero if numero else ''}.xlsx"
         st.markdown("#### ⬇️ Descargar")
-        st.download_button(f"Descargar '{nombre_archivo}'", data=excel_bytes, file_name=nombre_archivo,
+        st.download_button(f"Descargar '{nombre_archivo}'",
+                           data=excel_bytes if info_peso["bajo_limite"] else b"", file_name=nombre_archivo,
+                           disabled=not info_peso["bajo_limite"],
                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                            type="primary", use_container_width=True, key=K("descargar"))
         st.button("🔄 Empezar otro Service Report (dejar la página vacía)", on_click=nuevo_informe,

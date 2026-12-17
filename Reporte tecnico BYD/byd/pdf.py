@@ -174,6 +174,66 @@ def extraer_datos_from_garantias_pdf(texto_completo: str) -> dict:
     return datos_garantias
 
 
+# --------------------------------------------------------------------------
+# Comparación conservadora de documentos (no modifica la extracción habitual).
+# --------------------------------------------------------------------------
+def _km_explicito(texto: str):
+    """Un solo kilometraje explícitamente rotulado en la misma línea, o None.
+
+    No se busca el primer número después de una cabecera 'Kmts': en tablas
+    puede pertenecer a una cantidad, código de repuesto o número de trabajo.
+    """
+    valores = set()
+    for linea in (texto or "").splitlines():
+        linea = linea.replace("\u00a0", " ").replace("\u202f", " ")
+        m = re.fullmatch(
+            r"[ \t]*(?:Kmts\.?|Kil[oó]metros|Kilometraje)(?:[ \t]*:[ \t]*|[ \t]+)(.*)",
+            linea, re.IGNORECASE,
+        )
+        if not m or not m.group(1).strip():
+            continue
+        valor = re.fullmatch(
+            r"([0-9]{1,7}|[0-9]{1,3}([., ])[0-9]{3}(?:\2[0-9]{3})?)(?:[ \t]*km)?",
+            m.group(1).strip(), re.IGNORECASE,
+        )
+        if not valor:
+            return None                   # formato o campo ambiguo
+        km = int(re.sub(r"[^0-9]", "", valor.group(1)))
+        if km > 9_999_999:
+            return None
+        valores.add(km)
+    return next(iter(valores)) if len(valores) == 1 else None
+
+
+def _vin_explicito(texto: str):
+    """VIN rotulado de 17 caracteres, sin adivinar valores de otros campos."""
+    texto = "\n".join((texto or "").splitlines()).replace("\u00a0", " ").replace("\u202f", " ")
+    patron = (
+        r"(?im)(?:^|[ \t])VIN(?:[ \t]*:[ \t]*|[ \t]+)"
+        r"([A-HJ-NPR-Z0-9]{17})(?=$|[ \t.,;:)\]])"
+    )
+    candidatos = {m.upper() for m in re.findall(patron, texto)}
+    # Un rótulo solo en su línea, seguido inmediatamente por un VIN aislado.
+    candidatos.update(
+        m.upper() for m in re.findall(
+            r"(?im)^[ \t]*VIN[ \t]*:?[ \t]*\r?\n[ \t]*([A-HJ-NPR-Z0-9]{17})[ \t]*$", texto
+        )
+    )
+    return next(iter(candidatos)) if len(candidatos) == 1 else None
+
+
+def discrepancias_documentos(texto_ot: str, texto_garantias: str) -> dict:
+    """Solo informa diferencias cuando ambos PDF aportan el mismo campo sin ambigüedad."""
+    diferencias = {}
+    if not texto_ot or not texto_garantias:
+        return diferencias
+    for campo, lector in (("km", _km_explicito), ("vin", _vin_explicito)):
+        ot, garantia = lector(texto_ot), lector(texto_garantias)
+        if ot is not None and garantia is not None and ot != garantia:
+            diferencias[campo] = (ot, garantia)
+    return diferencias
+
+
 def validar_campos_criticos(valores: dict) -> list:
     """Devuelve la lista de campos críticos que quedaron vacíos."""
     faltantes = [c for c in CAMPOS_CRITICOS if not valores.get(c)]

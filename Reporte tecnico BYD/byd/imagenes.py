@@ -70,10 +70,12 @@ def aplicar_edicion(img: PILImage.Image, edicion: dict) -> PILImage.Image:
 def codificar_imagen(datos: bytes, lado_max: int, calidad: int, edicion: dict = None) -> bytes:
     """Devuelve la imagen normalizada (y editada) como JPEG con el tamaño/calidad dados."""
     img = abrir_normalizada(datos, lado_max, edicion)
-    buffer = io.BytesIO()
-    img.save(buffer, format="JPEG", quality=calidad, optimize=True, progressive=True)
-    img.close()
-    return buffer.getvalue()
+    try:
+        with io.BytesIO() as buffer:
+            img.save(buffer, format="JPEG", quality=calidad, optimize=True, progressive=True)
+            return buffer.getvalue()
+    finally:
+        img.close()
 
 def comprimir_fotos_para_limite(fotos: list, presupuesto_bytes: int) -> tuple:
     """Decide la compresión de cada foto para que la suma quepa en
