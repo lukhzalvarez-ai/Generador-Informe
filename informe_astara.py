@@ -912,23 +912,22 @@ if HAY_PDFS:
             st.text_area("Orden de Trabajo", clasificacion["pdf_orden"], height=160,
                          key=f"texto_leido_orden_{firma_pdfs[:8]}", disabled=True)
 
-with st.expander("Asistente de redacción (sin IA de pago)"):
-    st.caption("Introduce hechos confirmados. No se inventan pruebas ni resultados.")
-    for campo, titulo, prefijo in [
-        ("queja_cliente", "Síntoma", "Cliente informa: "),
-        ("diagnostico_tecnico", "Hallazgo confirmado", "Durante la inspección se constata: "),
-        ("trabajo_realizado", "Intervención efectuada", "Trabajo realizado: "),
-    ]:
-        nota = st.text_input(titulo, key="nota_astara_" + campo)
-        if st.button("Usar redacción", key="redactar_" + campo, disabled=not nota.strip()):
-            st.session_state["campo_" + campo] = prefijo + nota.strip().rstrip(".") + "."
-    if HAY_PDFS:
-        import re
-        for campo, patron in [("vin", r"(?i)\b[A-HJ-NPR-Z0-9]{17}\b"), ("km", r"(?i)(?:Kmts|Kilómetros)\s*:?\s*([\d.]+)")]:
-            actual = re.sub(r"[^A-Z0-9]", "", str(st.session_state.get("campo_" + campo, "")).upper())
-            candidatos = re.findall(patron, clasificacion["pdf_garantias"] or "")
-            if actual and candidatos and actual not in [re.sub(r"[^A-Z0-9]", "", c.upper()) for c in candidatos]:
-                st.warning("Revisar posible discrepancia en " + campo + " entre documentos.")
+if HAY_PDFS:
+    import re
+    def _km_documento(texto):
+        candidatos = re.findall(r"(?im)^[ \t]*(?:Kmts\.?|Kil[oó]metros|Kilometraje)[ \t]*:?[ \t]+(\d{1,3}(?:[., \u00a0]\d{3})+|\d{1,7})[ \t]*(?:km)?[ \t]*$", texto or "")
+        valores = {int(re.sub(r"\D", "", c)) for c in candidatos}
+        return next(iter(valores)) if len(valores) == 1 else None
+
+    km_ot = _km_documento(clasificacion["pdf_orden"])
+    km_gt = _km_documento(clasificacion["pdf_garantias"])
+    if km_ot is not None and km_gt is not None and km_ot != km_gt:
+        st.warning(f"Discrepancia de kilometraje: Orden de Trabajo {km_ot:,} km · Garantías {km_gt:,} km".replace(",", "."))
+    vin_ot = valores_pdf.get("vin", "").upper()
+    vins_gt = set(re.findall(r"(?i)\bVIN[ \t]*:?[ \t]*([A-HJ-NPR-Z0-9]{17})(?![A-Z0-9])", clasificacion["pdf_garantias"] or ""))
+    vins_gt = {v.upper() for v in vins_gt}
+    if vin_ot and len(vins_gt) == 1 and vin_ot not in vins_gt:
+        st.warning(f"Discrepancia VIN: Orden de Trabajo {vin_ot} · Garantías {next(iter(vins_gt))}")
 
 with st.container(border=True):
     st.text_area(
