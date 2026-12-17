@@ -710,6 +710,13 @@ def _editor_recorte(archivo) -> None:
         c1.caption("Así quedará en el informe:")
         c1.image(aplicar_edicion(base, {"crop": crop}), use_container_width=True)
 
+    accion_teclado = valor.get("accion") if isinstance(valor, dict) else None
+    if accion_teclado == "cancelar":
+        cerrar_recorte()
+        st.rerun()
+    if accion_teclado == "aplicar" and crop is not None:
+        guardar_recorte(clave, crop, {"modo": modo_guardado})
+        st.rerun()
     a1, a2, a3 = st.columns(3)
     if a1.button("✅ Aplicar recorte", type="primary", use_container_width=True,
                  key=f"aplicar_{clave}", disabled=crop is None):
