@@ -30,6 +30,8 @@ import pandas as pd
 import sys
 from pathlib import Path as _Path
 
+from interfaz import aplicar_estilo, encabezado, navegacion, ancla, estados, estado_pdf, indicador_peso
+
 # Al actualizar la app desde GitHub, Streamlit vuelve a ejecutar esta página pero puede
 # conservar en memoria la versión ANTERIOR del paquete 'reporte' (y fallar con errores como
 # "unexpected keyword argument"). Si algún archivo del paquete cambió, se descarga de
@@ -156,206 +158,48 @@ def expandir_subidos(archivos: list) -> tuple:
 # --------------------------------------------------------------------------
 # (La configuración de la página se define una sola vez en app.py.)
 
-CUSTOM_CSS = """
-<style>
-:root {
-    --astara-navy: #002060;
-    --astara-navy-dark: #001640;
-    --astara-bg: #0D1A36;
-    --astara-surface: #142449;
-    --astara-border: #2A3F70;
-    --astara-gold: #FFC000;
-    --astara-gold-dark: #D9A300;
-    --astara-text: #E6ECF7;
-}
-
-/* Fondo general oscuro (azul noche), con una franja azul institucional arriba */
-.stApp {
-    background:
-        linear-gradient(180deg, var(--astara-navy) 0px, var(--astara-navy) 230px, var(--astara-bg) 230px, var(--astara-bg) 100%);
-    color: var(--astara-text);
-}
-[data-testid="stHeader"] { background: transparent; }
-.stApp p, .stApp li, .stApp label, .stApp span, .stApp h1, .stApp h2,
-.stApp h3, .stApp h4, .stApp h5, [data-testid="stMarkdownContainer"] {
-    color: var(--astara-text);
-}
-
-/* Barra lateral azul marino con texto claro y acentos amarillos */
-[data-testid="stSidebar"] {
-    background: var(--astara-navy);
-    border-right: 4px solid var(--astara-gold);
-}
-[data-testid="stSidebar"] * { color: #FFFFFF !important; }
-[data-testid="stSidebar"] h3 { color: var(--astara-gold) !important; }
-[data-testid="stSidebar"] code {
-    background: rgba(255, 192, 0, 0.15) !important;
-    color: var(--astara-gold) !important;
-}
-[data-testid="stSidebar"] hr { border-color: rgba(255, 192, 0, 0.4); }
-
-/* Encabezado: barra amarilla con texto azul (igual que los reportes) */
-.astara-hero {
-    background: var(--astara-gold);
-    padding: 1.4rem 2rem;
-    border-radius: 12px;
-    margin-bottom: 1.4rem;
-    border-bottom: 6px solid var(--astara-gold-dark);
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
-}
-.astara-hero h1 {
-    color: var(--astara-navy) !important;
-    font-size: 2rem;
-    font-weight: 800;
-    margin: 0;
-    letter-spacing: 0.3px;
-}
-.astara-hero p {
-    color: var(--astara-navy) !important;
-    margin: 0.35rem 0 0 0;
-    font-size: 0.97rem;
-    opacity: 0.9;
-}
-
-/* Etiquetas de archivos detectados */
-.astara-badge {
-    display: inline-block;
-    background: var(--astara-surface);
-    color: var(--astara-text) !important;
-    border: 1.5px solid var(--astara-border);
-    border-radius: 999px;
-    padding: 3px 12px;
-    font-size: 0.8rem;
-    font-weight: 600;
-    margin-right: 6px;
-    margin-bottom: 6px;
-}
-.astara-badge.ok { background: var(--astara-navy); border-color: #4C6FB8; color: #FFFFFF !important; }
-.astara-badge.warn { background: rgba(255, 192, 0, 0.10); border-color: var(--astara-gold); color: var(--astara-gold) !important; }
-.astara-badge.missing { background: transparent; border-color: #4B5563; color: #9CA3AF !important; }
-
-/* Títulos de sección con acento amarillo */
-.stApp h4 {
-    color: #FFFFFF !important;
-    border-left: 5px solid var(--astara-gold);
-    padding-left: 0.6rem;
-}
-
-/* Textos secundarios (captions) un poco más tenues */
-[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] * { color: #A9B6D3 !important; }
-
-/* Zona de carga */
-div[data-testid="stFileUploaderDropzone"] {
-    border: 2px dashed var(--astara-gold) !important;
-    background: var(--astara-surface) !important;
-}
-div[data-testid="stFileUploaderDropzone"] * { color: var(--astara-text) !important; }
-
-/* Formulario de revisión */
-[data-testid="stForm"] {
-    background: var(--astara-surface);
-    border: 1px solid var(--astara-border) !important;
-    border-top: 4px solid var(--astara-gold) !important;
-    border-radius: 12px;
-}
-[data-testid="stForm"] textarea, [data-testid="stForm"] input {
-    background: #0B1530 !important;
-    color: var(--astara-text) !important;
-}
-[data-testid="stForm"] label p { font-weight: 600; }
-
-/* Botones primarios: amarillo con texto azul */
-.stButton > button[kind="primary"],
-.stDownloadButton > button[kind="primary"],
-.stFormSubmitButton > button,
-button[data-testid="stBaseButton-primaryFormSubmit"],
-button[data-testid="stBaseButton-primary"] {
-    background: var(--astara-gold) !important;
-    color: var(--astara-navy) !important;
-    border: 2px solid var(--astara-gold-dark) !important;
-    font-weight: 700 !important;
-}
-.stButton > button[kind="primary"] *,
-.stDownloadButton > button[kind="primary"] *,
-.stFormSubmitButton > button *,
-button[data-testid="stBaseButton-primaryFormSubmit"] *,
-button[data-testid="stBaseButton-primary"] * { color: var(--astara-navy) !important; }
-.stButton > button[kind="primary"]:hover,
-.stDownloadButton > button[kind="primary"]:hover,
-.stFormSubmitButton > button:hover,
-button[data-testid="stBaseButton-primaryFormSubmit"]:hover,
-button[data-testid="stBaseButton-primary"]:hover {
-    background: var(--astara-navy) !important;
-    border-color: var(--astara-gold) !important;
-}
-.stButton > button[kind="primary"]:hover *,
-.stDownloadButton > button[kind="primary"]:hover *,
-.stFormSubmitButton > button:hover *,
-button[data-testid="stBaseButton-primaryFormSubmit"]:hover *,
-button[data-testid="stBaseButton-primary"]:hover * { color: var(--astara-gold) !important; }
-
-/* Indicadores de peso */
-[data-testid="stMetric"] {
-    background: var(--astara-surface);
-    border: 1px solid var(--astara-border);
-    border-top: 4px solid var(--astara-gold);
-    border-radius: 10px;
-    padding: 0.7rem 1rem;
-}
-[data-testid="stMetricValue"], [data-testid="stMetricValue"] * { color: var(--astara-gold) !important; }
-</style>
-"""
-st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
-
-st.markdown(
-    """
-    <div class="astara-hero">
-        <h1>🚗 Reporte Técnico Astara</h1>
-        <p>Generador automático del Reporte de Falla a partir de la Orden de Trabajo,
-        el Trabajo en Garantías y las fotografías del vehículo.</p>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
+aplicar_estilo("astara")
+encabezado("astara", "Reporte Técnico Astara",
+           "Carga los documentos y fotografías del vehículo, revisa los datos y genera el reporte de falla.")
+navegacion("astara")
 
 PLANTILLA_PREDETERMINADA_DISPONIBLE = cargar_plantilla_predeterminada() is not None
 
 with st.sidebar:
-    st.markdown("### ℹ️ Cómo usar la app")
-    st.markdown(
-        """
-        1. Arrastra los archivos al campo de carga (ninguno es
-           obligatorio, usa los que tengas a mano):
-           - `Orden de Trabajo.pdf`
-           - `Trabajo en Garantías.pdf`
-           - Fotos del vehículo
-           - o un **ZIP** con todo lo anterior (se abre solo)
-        2. Los PDF **deben llamarse exactamente así**. Cualquier otro
-           PDF, Excel, Word, etc. se ignora automáticamente.
-        3. La plantilla del **Reporte Técnico Astara ya viene integrada**.
-        4. Revisa el formulario: viene pre-llenado con lo leído de los PDF.
-           Completa la **queja**, el **diagnóstico** y el **trabajo
-           realizado** sin límite de caracteres.
-        5. En la sección de fotos puedes ordenarlas arrastrándolas, dejar
-           fuera las que sobren o estén repetidas (🗑️), rotarlas (↺ ↻)
-           y recortarlas (✂️). Las fotos idénticas se excluyen solas.
-        6. Genera el informe y descárgalo listo.
-        7. Para hacer otro, pulsa **🔄 Nuevo informe** (arriba a la derecha)
-           y la página queda vacía.
-        """
-    )
-    st.caption("Formatos de foto aceptados: " + ", ".join(sorted(EXTENSIONES_IMAGEN)).upper())
-    st.divider()
-    st.markdown("### 📦 Peso del reporte")
-    st.markdown(
-        f"""
-        El reporte **nunca supera {LIMITE_REPORTE_BYTES // MB} MB**.
-        - Las fotos se ordenan **por nombre** (1, 2, 3… y luego el resto).
-        - Las **{N_FOTOS_PRIORITARIAS} primeras** se guardan siempre en alta calidad:
-          nombra **"1"** y **"2"** las más importantes (ej. VIN y tablero).
-        - Las demás solo se comprimen si es necesario para no pasar el límite.
-        """
-    )
+    with st.expander("Cómo usar la app"):
+        st.markdown(
+            """
+            1. Arrastra los archivos al campo de carga (ninguno es
+               obligatorio, usa los que tengas a mano):
+               - `Orden de Trabajo.pdf`
+               - `Trabajo en Garantías.pdf`
+               - Fotos del vehículo
+               - o un **ZIP** con todo lo anterior (se abre solo)
+            2. Los PDF **deben llamarse exactamente así**. Cualquier otro
+               PDF, Excel, Word, etc. se ignora automáticamente.
+            3. La plantilla del **Reporte Técnico Astara ya viene integrada**.
+            4. Revisa el formulario: viene pre-llenado con lo leído de los PDF.
+               Completa la **queja**, el **diagnóstico** y el **trabajo
+               realizado** sin límite de caracteres.
+            5. En la sección de fotos puedes ordenarlas arrastrándolas, dejar
+               fuera las que sobren o estén repetidas (🗑️), rotarlas (↺ ↻)
+               y recortarlas (✂️). Las fotos idénticas se excluyen solas.
+            6. Genera el informe y descárgalo listo.
+            7. Para hacer otro, pulsa **🔄 Nuevo informe** (arriba a la derecha)
+               y la página queda vacía.
+            """
+        )
+        st.caption("Formatos de foto aceptados: " + ", ".join(sorted(EXTENSIONES_IMAGEN)).upper())
+    with st.expander("Peso y calidad de las fotos"):
+        st.markdown(
+            f"""
+            El reporte **nunca supera {LIMITE_REPORTE_BYTES // MB} MB**.
+            - Las fotos se ordenan **por nombre** (1, 2, 3… y luego el resto).
+            - Las **{N_FOTOS_PRIORITARIAS} primeras** se guardan siempre en alta calidad:
+              nombra **"1"** y **"2"** las más importantes (ej. VIN y tablero).
+            - Las demás solo se comprimen si es necesario para no pasar el límite.
+            """
+        )
     if not PLANTILLA_PREDETERMINADA_DISPONIBLE:
         st.error(f"No se encontró '{TEMPLATE_FILENAME}' junto a la app. Agrégalo al repositorio.")
 
@@ -428,7 +272,9 @@ if _por_adjuntar:
     st.info("📎 Borrador recuperado. Vuelve a adjuntar estos archivos (las fotos retoman su orden y "
             "recortes al subirlas): " + ", ".join(f"`{n}`" for n in _por_adjuntar))
 
-_col_carga, _col_reset = st.columns([5, 1])
+ancla("astara", "archivos")
+st.markdown("#### Carga de archivos")
+_col_carga, _col_reset = st.columns([4, 1])
 with _col_reset:
     _popover = getattr(st, "popover", None)
     if _popover is not None:
@@ -561,26 +407,15 @@ def ordenar_por_nombre(imagenes: list) -> None:
 
 FOTOS_INFORME, FOTOS_FUERA, _ = _sincronizar_fotos(clasificacion["imagenes"])
 
-st.markdown("#### 📎 Archivos detectados")
-badges = []
-if PLANTILLA_PREDETERMINADA_DISPONIBLE:
-    badges.append('<span class="astara-badge ok">Plantilla: ✔ integrada</span>')
-else:
-    badges.append('<span class="astara-badge missing">Plantilla: ✘ no disponible</span>')
-badges.append(
-    f'<span class="astara-badge {"ok" if clasificacion["pdf_orden"] else "warn"}">'
-    f'Orden de Trabajo: {clasificacion["pdf_orden_nombre"] or "no adjuntada"}</span>'
-)
-badges.append(
-    f'<span class="astara-badge {"ok" if clasificacion["pdf_garantias"] else "warn"}">'
-    f'Trabajo en Garantías: {clasificacion["pdf_garantias_nombre"] or "no adjuntada"}</span>'
-)
-badges.append(
-    f'<span class="astara-badge {"ok" if FOTOS_INFORME else "warn"}">'
-    f'Fotos: {len(FOTOS_INFORME)}'
-    + (f' (+{len(FOTOS_FUERA)} fuera del informe)' if FOTOS_FUERA else '') + '</span>'
-)
-st.markdown(" ".join(badges), unsafe_allow_html=True)
+st.markdown("#### Archivos detectados")
+estados([
+    ("Plantilla", "Integrada" if PLANTILLA_PREDETERMINADA_DISPONIBLE else "No disponible",
+     "ok" if PLANTILLA_PREDETERMINADA_DISPONIBLE else "warn"),
+    estado_pdf("Orden de Trabajo", clasificacion["pdf_orden_nombre"], clasificacion["pdf_orden"]),
+    estado_pdf("Trabajo en Garantías", clasificacion["pdf_garantias_nombre"], clasificacion["pdf_garantias"]),
+    ("Fotos incluidas", f"{len(FOTOS_INFORME)}" + (f" · {len(FOTOS_FUERA)} fuera" if FOTOS_FUERA else ""),
+     "ok" if FOTOS_INFORME else "pending"),
+])
 if RESUMEN_ZIPS:
     st.caption("📦 " + " · ".join(f"{n}: {k} archivo(s) útil(es) extraído(s)" for n, k in RESUMEN_ZIPS))
 for aviso in AVISOS_ZIP:
@@ -745,8 +580,11 @@ else:
     _dialogo_recorte = None
 
 
+ancla("astara", "fotos")
+st.markdown("#### Fotos del informe")
+if not clasificacion["imagenes"]:
+    st.caption("Aún no hay fotos adjuntas. Puedes generar el informe sin ellas.")
 if clasificacion["imagenes"]:
-    st.markdown("#### 🖼️ Fotos del informe")
     st.caption(
         "Así quedarán en el informe y en este orden. ⭐ = alta calidad (las 2 primeras). "
         "↺ ↻ para rotar · ✂️ para recortar · 🗑️ para dejarla fuera. "
@@ -884,9 +722,10 @@ elif HAY_PDFS:
             st.session_state[f"campo_{_campo}"] = _nuevo
     st.session_state["ultimos_valores_pdf"] = dict(valores_pdf)
 
+ancla("astara", "datos")
 col_tit, col_btn = st.columns([4, 1])
 with col_tit:
-    st.markdown("#### ✍️ Revisa y completa el informe")
+    st.markdown("#### Datos del informe")
 with col_btn:
     st.button("↺ Volver a lo leído de los PDF", on_click=cargar_en_formulario,
               args=(valores_pdf,), use_container_width=True)
@@ -948,6 +787,7 @@ with st.container(border=True):
         for i, campo in enumerate(CAMPOS_DATOS_GENERALES):
             cols[i % 3].text_input(ETIQUETAS_CAMPOS[campo], key=f"campo_{campo}")
 
+    ancla("astara", "generar")
     generar = st.button("⚙️ Generar Reporte Técnico Astara", type="primary",
                         use_container_width=True, key="generar_astara")
 
@@ -1039,6 +879,7 @@ if generar:
         else:
             estado = "Todas comprimidas"
         c3.metric("Optimización aplicada", estado)
+        indicador_peso(info_peso["peso_final_bytes"], LIMITE_REPORTE_BYTES)
 
         if not info_peso["bajo_limite"]:
             st.error(

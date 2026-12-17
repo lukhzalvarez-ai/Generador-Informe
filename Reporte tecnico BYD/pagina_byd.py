@@ -30,6 +30,10 @@ import streamlit as st
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # para importar el paquete 'byd'
+_raiz_ui = str(Path(__file__).resolve().parents[1])
+if _raiz_ui not in sys.path:
+    sys.path.insert(0, _raiz_ui)
+from interfaz import aplicar_estilo, encabezado, navegacion, ancla, estados, estado_pdf, indicador_peso
 
 # Al actualizar la app desde GitHub, Streamlit vuelve a ejecutar esta página pero puede
 # conservar en memoria la versión ANTERIOR del paquete 'byd' (y fallar con errores como
@@ -186,88 +190,40 @@ def expandir_subidos(archivos: list) -> tuple:
 
 
 # --------------------------------------------------------------------------
-# Estilo BYD (gris oscuro + azules suaves y gris #C1CAC9)
+# Estilo BYD: grafito, rojo del logo y gris para las superficies.
 # --------------------------------------------------------------------------
-st.markdown(
-    """
-<style>
-:root { --byd-line: #C1CAC9; --byd-red: #3A62A6; --byd-red-dark: #2C4D86; --byd-bg: #16181C; --byd-surface: #23262B;
-        --byd-border: #3C4048; --byd-text: #F1F1F1; }
-.stApp { background: linear-gradient(180deg, #2B2E33 0px, #2B2E33 210px, var(--byd-bg) 210px); color: var(--byd-text); }
-[data-testid="stHeader"] { background: transparent; }
-.stApp p, .stApp li, .stApp label, .stApp span, .stApp h1, .stApp h2, .stApp h3, .stApp h4,
-[data-testid="stMarkdownContainer"] { color: var(--byd-text); }
-[data-testid="stSidebar"] { background: #1E2024; border-right: 4px solid var(--byd-line); }
-[data-testid="stSidebar"] * { color: #FFFFFF !important; }
-[data-testid="stSidebar"] h3 { color: #FF4D6A !important; }
-[data-testid="stSidebar"] code { background: rgba(127,168,224,.18) !important; color: #A9C6F0 !important; }
-.byd-hero { background: #3A62A6; padding: 1.3rem 2rem; border-radius: 12px; margin-bottom: 1.3rem;
-            border-bottom: 6px solid var(--byd-line); box-shadow: 0 10px 28px rgba(0,0,0,.35); }
-.stApp .byd-hero h1, .stApp .byd-hero h1 * { color: #FFFFFF !important; margin: 0; font-size: 2rem; font-weight: 800; }
-.stApp .byd-hero p { color: #DCE6F7 !important; margin: .35rem 0 0 0; }
-.byd-badge { display: inline-block; background: var(--byd-surface); color: var(--byd-text) !important;
-             border: 1.5px solid var(--byd-border); border-radius: 999px; padding: 3px 12px;
-             font-size: .8rem; font-weight: 600; margin: 0 6px 6px 0; }
-.byd-badge.ok { background: #2F3338; border-color: #8A9099; }
-.byd-badge.warn { background: rgba(193,202,201,.10); border-color: #C1CAC9; color: #E6ECF7 !important; }
-.stApp h4 { color: #FFFFFF !important; border-left: 5px solid var(--byd-line); padding-left: .6rem; }
-[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] * { color: #B8BDC6 !important; }
-div[data-testid="stFileUploaderDropzone"] { border: 2px dashed var(--byd-line) !important; background: var(--byd-surface) !important; }
-div[data-testid="stFileUploaderDropzone"] * { color: var(--byd-text) !important; }
-[data-testid="stForm"] { background: var(--byd-surface); border: 1px solid var(--byd-border) !important;
-                         border-top: 4px solid var(--byd-line) !important; border-radius: 12px; }
-[data-testid="stForm"] textarea, [data-testid="stForm"] input { background: #17191D !important; color: var(--byd-text) !important; }
-[data-testid="stForm"] label p { font-weight: 600; }
-.stButton > button[kind="primary"], .stDownloadButton > button[kind="primary"], .stFormSubmitButton > button,
-button[data-testid="stBaseButton-primaryFormSubmit"], button[data-testid="stBaseButton-primary"] {
-    background: var(--byd-red) !important; color: #FFFFFF !important; border: 2px solid var(--byd-red-dark) !important; font-weight: 700 !important; }
-.stButton > button[kind="primary"] *, .stDownloadButton > button[kind="primary"] *, .stFormSubmitButton > button *,
-button[data-testid="stBaseButton-primaryFormSubmit"] *, button[data-testid="stBaseButton-primary"] * { color: #FFFFFF !important; }
-.stButton > button[kind="primary"]:hover, .stDownloadButton > button[kind="primary"]:hover, .stFormSubmitButton > button:hover,
-button[data-testid="stBaseButton-primaryFormSubmit"]:hover, button[data-testid="stBaseButton-primary"]:hover {
-    background: var(--byd-red-dark) !important; border-color: #FFFFFF !important; }
-[data-testid="stMetric"] { background: var(--byd-surface); border: 1px solid var(--byd-border);
-                           border-top: 4px solid var(--byd-line); border-radius: 10px; padding: .7rem 1rem; }
-[data-testid="stMetricValue"], [data-testid="stMetricValue"] * { color: #FF4D6A !important; }
-</style>
-""",
-    unsafe_allow_html=True,
-)
-
-st.markdown(
-    """<div class="byd-hero"><h1>🔋 Service Report BYD</h1>
-    <p>Rellena el Service Report de BYD a partir de la Orden de Trabajo, el Trabajo en Garantías
-    y las fotos. La plantilla en inglés ya viene integrada; los textos se copian tal cual vienen.</p></div>""",
-    unsafe_allow_html=True,
-)
+aplicar_estilo("byd")
+encabezado("byd", "Service Report BYD",
+           "Prepara el informe en inglés con documentos, fotografías, factura o un Service Report anterior.")
+navegacion("byd")
 
 PLANTILLA_DISPONIBLE = cargar_plantilla() is not None
 
 with st.sidebar:
-    st.markdown("### ℹ️ Cómo usar (BYD)")
-    st.markdown(
-        """
-        1. Sube `Orden de Trabajo.pdf`, `Trabajo en Garantías.pdf`, `Factura.pdf`
-           y las fotos (sueltos o en un **ZIP**). Nada es obligatorio.
-        2. Ordena las fotos arrastrándolas. Van así en el informe:
-           - **1** → *Malfunction Point* (arriba izquierda)
-           - **2** → *Parts Brand (Code)* (arriba derecha)
-           - **3** → *Procurement Invoice* (ancha). Si subes `Factura.pdf`,
-             ahí va la factura con su tamaño real y las fotos siguen abajo
-           - **4 en adelante** → filas nuevas a todo el ancho
-           - desde la **3**: ancho completo, formato 3:2
-        3. Revisa lo leído de los PDF y completa **a mano** (✍️):
-           Report Number, Country, Sales Date, pieza en falla,
-           mano de obra y repuestos.
-        4. Genera y descarga el Service Report.
+    with st.expander("Cómo usar el Service Report"):
+        st.markdown(
+            """
+            1. Sube `Orden de Trabajo.pdf`, `Trabajo en Garantías.pdf`, `Factura.pdf`
+               y las fotos (sueltos o en un **ZIP**). Nada es obligatorio.
+            2. Ordena las fotos arrastrándolas. Van así en el informe:
+               - **1** → *Malfunction Point* (arriba izquierda)
+               - **2** → *Parts Brand (Code)* (arriba derecha)
+               - **3** → *Procurement Invoice* (ancha). Si subes `Factura.pdf`,
+                 ahí va la factura con su tamaño real y las fotos siguen abajo
+               - **4 en adelante** → filas nuevas a todo el ancho
+               - desde la **3**: ancho completo, formato 3:2
+            3. Revisa lo leído de los PDF y completa **a mano** (✍️):
+               Report Number, Country, Sales Date, pieza en falla,
+               mano de obra y repuestos.
+            4. Genera y descarga el Service Report.
 
-        **¿Completar un informe ya hecho?** Adjunta el Service Report
-        a medio llenar (.xlsx) junto con las fotos o la factura nuevas:
-        se cargan sus textos, tablas y fotos para terminarlo.
-        """
-    )
-    st.caption("Formatos de foto: " + ", ".join(sorted(EXTENSIONES_IMAGEN)).upper())
-    st.caption(f"El informe nunca supera {LIMITE_REPORTE_BYTES // MB} MB; las 2 primeras fotos van en alta calidad.")
+            **¿Completar un informe ya hecho?** Adjunta el Service Report
+            a medio llenar (.xlsx) junto con las fotos o la factura nuevas:
+            se cargan sus textos, tablas y fotos para terminarlo.
+            """
+        )
+        st.caption("Formatos de foto: " + ", ".join(sorted(EXTENSIONES_IMAGEN)).upper())
+        st.caption(f"El informe nunca supera {LIMITE_REPORTE_BYTES // MB} MB; las 2 primeras fotos van en alta calidad.")
     if not PLANTILLA_DISPONIBLE:
         st.error(f"No se encontró '{TEMPLATE_FILENAME}' en la carpeta 'Reporte tecnico BYD'.")
 
@@ -355,7 +311,9 @@ if _por_adjuntar:
     st.info("📎 Borrador recuperado. Vuelve a adjuntar estos archivos (las fotos retoman su orden y "
             "recortes al subirlas): " + ", ".join(f"`{n}`" for n in _por_adjuntar))
 
-_col_carga, _col_reset = st.columns([5, 1])
+ancla("byd", "archivos")
+st.markdown("#### Carga de archivos")
+_col_carga, _col_reset = st.columns([4, 1])
 with _col_reset:
     _popover = getattr(st, "popover", None)
     if _popover is not None:
@@ -486,25 +444,23 @@ if not FACTURAS and PREVIO and PREVIO["facturas"] and (FACTURA_PREVIA_OK or not 
     FACTURA_DEL_INFORME = True
 HAY_FACTURA = bool(FACTURAS)
 
-st.markdown("#### 📎 Archivos detectados")
-badges = [
-    f'<span class="byd-badge {"ok" if PLANTILLA_DISPONIBLE else "warn"}">Plantilla BYD: '
-    f'{"✔ integrada" if PLANTILLA_DISPONIBLE else "✘ no disponible"}</span>',
-    f'<span class="byd-badge {"ok" if clasificacion["pdf_orden"] else "warn"}">Orden de Trabajo: '
-    f'{clasificacion["pdf_orden_nombre"] or "no adjuntada"}</span>',
-    f'<span class="byd-badge {"ok" if clasificacion["pdf_garantias"] else "warn"}">Trabajo en Garantías: '
-    f'{clasificacion["pdf_garantias_nombre"] or "no adjuntada"}</span>',
-    *([f'<span class="byd-badge ok">Informe anterior: {clasificacion["informe_previo_nombre"]} ✔</span>']
-      if PREVIO else []),
-    f'<span class="byd-badge {"ok" if HAY_FACTURA else ""}">Factura: '
-    + ("del informe anterior ✔" if FACTURA_DEL_INFORME else
-       f'{clasificacion["pdf_factura_nombre"]} ✔' if HAY_FACTURA else
-       (f'{clasificacion["pdf_factura_nombre"]} (no se pudo leer)' if clasificacion["pdf_factura"] else
-        "no adjuntada (opcional)")) + '</span>',
-    f'<span class="byd-badge {"ok" if FOTOS_INFORME else "warn"}">Fotos: {len(FOTOS_INFORME)}'
-    + (f' (+{len(FOTOS_FUERA)} fuera del informe)' if FOTOS_FUERA else '') + '</span>',
+st.markdown("#### Archivos detectados")
+_items_visual = [
+    ("Plantilla", "Integrada" if PLANTILLA_DISPONIBLE else "No disponible",
+     "ok" if PLANTILLA_DISPONIBLE else "warn"),
+    estado_pdf("Orden de Trabajo", clasificacion["pdf_orden_nombre"], clasificacion["pdf_orden"]),
+    estado_pdf("Trabajo en Garantías", clasificacion["pdf_garantias_nombre"], clasificacion["pdf_garantias"]),
+    ("Factura", "Del informe anterior" if FACTURA_DEL_INFORME else
+     (clasificacion["pdf_factura_nombre"] if HAY_FACTURA else
+      (f'{clasificacion["pdf_factura_nombre"]} · No se pudo leer' if clasificacion["pdf_factura"] else
+       "Sin adjuntar (opcional)")),
+     "ok" if HAY_FACTURA else ("warn" if clasificacion["pdf_factura"] else "pending")),
+    ("Fotos incluidas", f"{len(FOTOS_INFORME)}" + (f" · {len(FOTOS_FUERA)} fuera" if FOTOS_FUERA else ""),
+     "ok" if FOTOS_INFORME else "pending"),
 ]
-st.markdown(" ".join(badges), unsafe_allow_html=True)
+if PREVIO:
+    _items_visual.append(("Informe anterior", clasificacion["informe_previo_nombre"], "ok"))
+estados(_items_visual)
 if PREVIO:
     st.info(f"📄 **Informe anterior cargado** ('{clasificacion['informe_previo_nombre']}'): sus textos, fechas, "
             f"tablas, {len(PREVIO['fotos'])} foto(s)" + (" y la factura" if PREVIO["facturas"] else "") +
@@ -686,6 +642,11 @@ if PREVIO and PREVIO["facturas"] and PREVIO["factura_por_forma"] and not clasifi
                 value=True, key=K("previo_factura_ok"),
                 help="Se reconoció por su forma (el informe es de antes de la marca interna). "
                      "Desmárcalo si en realidad es una foto: pasará a la grilla de fotos.")
+ancla("byd", "fotos")
+st.markdown("#### Fotos del Service Report")
+if not clasificacion["imagenes"]:
+    st.caption("Aún no hay fotos adjuntas. Puedes generar el informe sin ellas.")
+
 if HAY_FACTURA:
     with st.expander(f"🧾 Factura{' (del informe anterior)' if FACTURA_DEL_INFORME else ''} → "
                      f"*Photo Of Parts Procurement Invoice* ({len(FACTURAS)} página(s), "
@@ -699,7 +660,6 @@ elif clasificacion["pdf_factura"]:
                "el informe se generará sin la factura.")
 
 if clasificacion["imagenes"]:
-    st.markdown("#### 🖼️ Fotos del Service Report")
     st.caption("Orden en el informe: **1** Malfunction Point · **2** Parts Brand (Code) · "
                + ("**Factura** en Procurement Invoice · **3+** filas adicionales. " if HAY_FACTURA else
                   "**3** Procurement Invoice · **4+** filas adicionales. ") +
@@ -922,9 +882,10 @@ if HAY_PDFS and st.session_state.get(K("firma_pdfs")) != firma_pdfs:
         cargar_lo_leido(VALORES_PDF)
     st.session_state[K("firma_pdfs")] = firma_pdfs
 
+ancla("byd", "datos")
 col_tit, col_btn = st.columns([4, 1])
 with col_tit:
-    st.markdown("#### ✍️ Revisa y completa el Service Report")
+    st.markdown("#### Datos del Service Report")
 with col_btn:
     st.button("↺ Volver a lo leído de los PDF", on_click=volver_a_lo_leido,
               use_container_width=True, key=K("recargar_pdf"),
@@ -968,6 +929,7 @@ with st.container(border=True):
     ed_rep = st.data_editor(st.session_state[K("df_rep")], num_rows="dynamic", hide_index=True,
                             use_container_width=True, key=K("ed_rep"))
 
+    ancla("byd", "generar")
     generar = st.button("⚙️ Generar Service Report BYD", type="primary", use_container_width=True,
                         key=K("generar"))
 
@@ -1079,6 +1041,7 @@ if generar:
                   help=f"Límite: {LIMITE_REPORTE_BYTES // MB} MB")
         c2.metric("Peso original de las fotos", f"{info_peso['peso_original_fotos_bytes'] / MB:.2f} MB")
         c3.metric("Fotos insertadas", f"{n_insertadas}/{n_fotos}")
+        indicador_peso(info_peso["peso_final_bytes"], LIMITE_REPORTE_BYTES)
         if not info_peso["bajo_limite"]:
             st.error(f"⚠ Aun con la compresión máxima pesa {info_peso['peso_final_bytes'] / MB:.2f} MB. "
                      "Reduce la cantidad de fotos.")
