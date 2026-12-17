@@ -93,8 +93,11 @@ def imagen_valida_cache(archivo) -> bool:
 def _miniatura(huella_archivo: str, rot: int, crop, lado: int, _datos: bytes) -> bytes:
     img = abrir_normalizada(_datos, lado, {"rot": rot, "crop": crop})
     buffer = io.BytesIO()
-    img.save(buffer, format="JPEG", quality=80)
-    return buffer.getvalue()
+    try:
+        img.save(buffer, format="JPEG", quality=80)
+        return buffer.getvalue()
+    finally:
+        img.close()
 
 
 def miniatura_jpeg(archivo, rot: int, crop, lado: int) -> bytes:
@@ -490,6 +493,10 @@ def _sincronizar_fotos(imagenes: list) -> tuple:
             del excluidas[c]
     hashes = st.session_state.setdefault("hash_fotos", {})            # clave -> md5
     revisadas = st.session_state.setdefault("fotos_revisadas_dup", set())
+    for c in list(hashes):
+        if c not in por_clave:
+            del hashes[c]
+    revisadas.intersection_update(por_clave)
     vistos = {}
     for c in orden:
         if c not in hashes:
@@ -779,7 +786,7 @@ if clasificacion["imagenes"]:
         items_orden, firma = [], []
         for a in FOTOS_INFORME:
             ed = _edicion_de(clave_foto(a))
-            mini = miniatura_jpeg(a, ed.get("rot", 0), ed.get("crop"), 220)
+            mini = miniatura_jpeg(a, ed.get("rot", 0), ed.get("crop"), 480)
             items_orden.append({"k": clave_foto(a), "nombre": a.name,
                                 "src": "data:image/jpeg;base64," + base64.b64encode(mini).decode()})
             firma.append(f"{clave_foto(a)}:{ed.get('rot', 0)}:{ed.get('crop')}")
