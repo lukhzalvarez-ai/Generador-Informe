@@ -346,7 +346,7 @@ def _colocar_fotos_anchas(ws, jpegs: list, fila_inicio: int) -> int:
             fila += n_filas
             insertadas += 1
         except Exception as e:
-            logger.error(f"No se pudo insertar una foto en la fila {fila}: {e}")
+            raise RuntimeError("No se pudo insertar una fotografía o factura.") from e
     return insertadas
 
 
@@ -430,7 +430,7 @@ def _armar_excel(plantilla: bytes, valores: dict, imagenes_jpeg: list, facturas:
             _colocar_foto(ws, jpeg, r["fila"] + desplazamiento, r["col_ini"], r["col_fin"])
             insertadas += 1
         except Exception as e:
-            logger.error(f"No se pudo insertar una foto en la fila {r['fila']}: {e}")
+            raise RuntimeError("No se pudo insertar una fotografía o factura.") from e
     # Factura (si viene) en "Procurement Invoice", con su forma real; luego las demás fotos
     anchas = list(facturas or ()) + validas[n_arriba:]
     insertadas += _colocar_fotos_anchas(ws, anchas, RECUADROS_FOTO[-1]["fila"] + desplazamiento)
@@ -479,12 +479,18 @@ def generar_reporte_byd(valores: dict, imagenes: list, ediciones: dict = None, f
     peso_base = len(_armar_excel(plantilla, valores, [], facturas)[0])     # incluye la factura
     presupuesto = max(OBJETIVO_REPORTE_BYTES - peso_base - 4 * 1024 * len(fotos), 1 * MB)
     jpegs, info = comprimir_fotos_para_limite(fotos, presupuesto)
+    if len(jpegs) != len(fotos) or not all(jpegs):
+        fallidas = [f[0] for k, f in enumerate(fotos) if k >= len(jpegs) or not jpegs[k]]
+        raise RuntimeError("Error procesando fotografías: " + ", ".join(fallidas))
     excel, insertadas = _armar_excel(plantilla, valores, jpegs, facturas)
 
     intentos = 0
     while len(excel) > LIMITE_REPORTE_BYTES and intentos < 3 and fotos:
         presupuesto = max(presupuesto - (len(excel) - OBJETIVO_REPORTE_BYTES) - 512 * 1024, 1 * MB)
         jpegs, info = comprimir_fotos_para_limite(fotos, presupuesto)
+        if len(jpegs) != len(fotos) or not all(jpegs):
+            fallidas = [f[0] for k, f in enumerate(fotos) if k >= len(jpegs) or not jpegs[k]]
+            raise RuntimeError("Error procesando fotografías: " + ", ".join(fallidas))
         excel, insertadas = _armar_excel(plantilla, valores, jpegs, facturas)
         intentos += 1
 
