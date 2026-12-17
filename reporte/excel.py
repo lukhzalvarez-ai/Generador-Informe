@@ -35,7 +35,7 @@ def insertar_imagenes(ws, imagenes_jpeg: list, nombres: list) -> int:
     insertadas = 0
     for i, jpeg in enumerate(imagenes_jpeg):
         if not jpeg:
-            continue
+            raise RuntimeError(f"No se pudo procesar la fotografía #{i + 1}: {nombres[i]}. Revisa el archivo antes de generar el informe.")
         celda = calcular_celda_imagen(i)
         try:
             img = XLImage(io.BytesIO(jpeg))
@@ -45,6 +45,7 @@ def insertar_imagenes(ws, imagenes_jpeg: list, nombres: list) -> int:
             insertadas += 1
         except Exception as e:
             logger.error(f"Error al insertar la imagen '{nombres[i]}': {e}")
+            raise RuntimeError(f"No se pudo insertar la fotografía #{i + 1}: {nombres[i]}.") from e
     return insertadas
 
 def _escribir_celda(ws, coordenada: str, valor) -> None:
