@@ -213,7 +213,7 @@ with st.sidebar:
                - **4 en adelante** → filas nuevas a todo el ancho
                - desde la **3**: ancho completo, formato 3:2
             3. Revisa lo leído de los PDF y completa **a mano** (✍️):
-               Report Number, Country, Sales Date, pieza en falla,
+               Country, Sales Date, pieza en falla,
                mano de obra y repuestos.
             4. Genera y descarga el Service Report.
 
@@ -575,7 +575,8 @@ def _editor_recorte(archivo) -> None:
     proporcion = proporcion_para_indice(indice)
 
     st.caption(f"Foto {indice + 1} → **{nombre}** ({ayuda}). Arrastra las **esquinas** del recuadro "
-               "para agrandarlo o achicarlo y arrástralo desde el **centro** para moverlo.")
+               "para agrandarlo o achicarlo y arrástralo desde el **centro** para moverlo. "
+               "Con el recuadro enfocado: Enter aplica, Esc cancela, flechas mueven y Mayús + flechas mueven más rápido.")
     if alto_libre(indice):
         st.caption("Esta foto va a todo el ancho del informe y la fila toma el alto que necesite: "
                    "puedes recortarla con la forma que quieras.")
@@ -588,6 +589,7 @@ def _editor_recorte(archivo) -> None:
                                  "si no calza, queda centrada con bordes blancos.")
     recortador = componente_recortador()
     crop = None
+    valor = None
     if recortador is not None:
         valor = recortador(
             src=data_url_editor(archivo, rot), w=w, h=h, aspect=None if libre else proporcion,
@@ -597,6 +599,10 @@ def _editor_recorte(archivo) -> None:
         )
         if isinstance(valor, dict) and all(k in valor for k in ("l", "t", "r", "b")):
             crop = (valor["l"], valor["t"], valor["r"], valor["b"])
+    accion_teclado = valor.get("accion") if isinstance(valor, dict) else None
+    if accion_teclado == "cancelar":
+        cerrar_recorte()
+        st.rerun()
     modo = "libre_arrastre" if libre else "arrastre"
     if alto_libre(indice) and crop and all(abs(a - b) < 0.002 for a, b in zip(crop, (0, 0, 1, 1))):
         crop = None                                   # recuadro sin mover = foto completa
@@ -613,6 +619,9 @@ def _editor_recorte(archivo) -> None:
         c1, _ = st.columns([1, 2])
         c1.caption("Así quedará:")
         c1.image(aplicar_edicion(base, {"crop": crop}), use_container_width=True)
+    if accion_teclado == "aplicar" and crop is not None:
+        guardar_recorte(clave, crop, {"modo": modo})
+        st.rerun()
     a1, a2, a3 = st.columns(3)
     if a1.button("✅ Aplicar recorte", type="primary", use_container_width=True, key=K(f"aplicar_{clave}"),
                  disabled=crop is None):
@@ -893,10 +902,9 @@ st.caption("📄 = se lee de los PDF (texto tal cual, puedes corregirlo) · ✍�
 
 with st.container(border=True):
     st.markdown("**✍️ Datos a mano**")
-    m1, m2, m3 = st.columns(3)
-    m1.text_input(f"✍️ {ETIQUETAS['report_number']}", key=K("campo_report_number"))
-    m2.text_input(f"✍️ {ETIQUETAS['country']}", key=K("campo_country"))
-    m3.date_input(f"✍️ {ETIQUETAS['sales_date']}", key=K("campo_sales_date"), format="DD-MM-YYYY")
+    m1, m2 = st.columns(2)
+    m1.text_input(f"✍️ {ETIQUETAS['country']}", key=K("campo_country"))
+    m2.date_input(f"✍️ {ETIQUETAS['sales_date']}", key=K("campo_sales_date"), format="DD-MM-YYYY")
 
     st.markdown("**📄 Vehicle's Information (de los PDF)**")
     cols = st.columns(5)
