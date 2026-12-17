@@ -737,33 +737,6 @@ if clasificacion["imagenes"]:
         "↺ ↻ para rotar · ✂️ para recortar · 🗑️ para dejarla fuera. "
         "Los cambios se aplican al generar el informe."
     )
-    import shutil
-    from reporte.ocr_local import reconocer
-    if not shutil.which("tesseract"):
-        st.caption("OCR local no disponible; puedes editar las fotos manualmente.")
-    elif st.button("🔍 Detectar y encuadrar VIN / odómetro (primeras 3 fotos)", key="ocr_astara"):
-        datos_ocr = extraer_valores(clasificacion)
-        halladas = []
-        tipos = set()
-        with st.spinner("Analizando fotografías de identificación..."):
-            for archivo in FOTOS_INFORME[:3]:
-                if len(tipos) == 2:
-                    break
-                clave = clave_foto(archivo)
-                if EDICIONES.get(clave):
-                    continue
-                try:
-                    resultado = reconocer(archivo.getvalue(), datos_ocr.get("vin"), datos_ocr.get("km"))
-                    if resultado and resultado["tipo"] not in tipos:
-                        tipos.add(resultado["tipo"])
-                        EDICIONES[clave] = {"rot": resultado["rot"], "crop": resultado["crop"]}
-                        halladas.append(resultado["tipo"] + ": " + archivo.name)
-                except Exception:
-                    logger.warning("No se pudo analizar una foto con OCR.")
-        if halladas:
-            st.success("Encuadres propuestos: " + "; ".join(halladas))
-        else:
-            st.info("Sin coincidencias seguras. Conserva la edición manual.")
     g1, g2, g3, _ = st.columns([1.3, 1.3, 1.3, 2])
     g1.button("📐 Encuadrar todas", on_click=encuadrar_todas, args=(FOTOS_INFORME,),
               use_container_width=True,
@@ -1093,6 +1066,7 @@ if generar:
         st.markdown("#### ⬇️ Descargar reporte final")
         st.download_button(
             label="Descargar 'Reporte de falla Astara.xlsx'",
+            disabled=not info_peso["bajo_limite"],
             data=excel_bytes,
             file_name="Reporte de falla Astara.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
