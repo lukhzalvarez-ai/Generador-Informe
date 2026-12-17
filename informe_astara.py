@@ -737,6 +737,29 @@ if clasificacion["imagenes"]:
         "↺ ↻ para rotar · ✂️ para recortar · 🗑️ para dejarla fuera. "
         "Los cambios se aplican al generar el informe."
     )
+    import shutil
+    from reporte.ocr_local import reconocer
+    if not shutil.which("tesseract"):
+        st.caption("OCR local no disponible; puedes editar las fotos manualmente.")
+    elif st.button("🔍 Detectar y encuadrar VIN / odómetro", key="ocr_astara"):
+        datos_ocr = extraer_valores(clasificacion)
+        halladas = []
+        with st.spinner("Buscando coincidencias con los PDF..."):
+            for archivo in FOTOS_INFORME:
+                clave = clave_foto(archivo)
+                if EDICIONES.get(clave):
+                    continue
+                try:
+                    resultado = reconocer(archivo.getvalue(), datos_ocr.get("vin"), datos_ocr.get("km"))
+                    if resultado:
+                        EDICIONES[clave] = {"rot": resultado["rot"], "crop": resultado["crop"]}
+                        halladas.append(resultado["tipo"] + ": " + archivo.name)
+                except Exception:
+                    logger.warning("No se pudo analizar una foto con OCR.")
+        if halladas:
+            st.success("Encuadres propuestos: " + "; ".join(halladas))
+        else:
+            st.info("Sin coincidencias seguras. Conserva la edición manual.")
     g1, g2, g3, _ = st.columns([1.3, 1.3, 1.3, 2])
     g1.button("📐 Encuadrar todas", on_click=encuadrar_todas, args=(FOTOS_INFORME,),
               use_container_width=True,
