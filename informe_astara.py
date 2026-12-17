@@ -741,17 +741,21 @@ if clasificacion["imagenes"]:
     from reporte.ocr_local import reconocer
     if not shutil.which("tesseract"):
         st.caption("OCR local no disponible; puedes editar las fotos manualmente.")
-    elif st.button("🔍 Detectar y encuadrar VIN / odómetro", key="ocr_astara"):
+    elif st.button("🔍 Detectar y encuadrar VIN / odómetro (primeras 3 fotos)", key="ocr_astara"):
         datos_ocr = extraer_valores(clasificacion)
         halladas = []
-        with st.spinner("Buscando coincidencias con los PDF..."):
-            for archivo in FOTOS_INFORME:
+        tipos = set()
+        with st.spinner("Analizando fotografías de identificación..."):
+            for archivo in FOTOS_INFORME[:3]:
+                if len(tipos) == 2:
+                    break
                 clave = clave_foto(archivo)
                 if EDICIONES.get(clave):
                     continue
                 try:
                     resultado = reconocer(archivo.getvalue(), datos_ocr.get("vin"), datos_ocr.get("km"))
-                    if resultado:
+                    if resultado and resultado["tipo"] not in tipos:
+                        tipos.add(resultado["tipo"])
                         EDICIONES[clave] = {"rot": resultado["rot"], "crop": resultado["crop"]}
                         halladas.append(resultado["tipo"] + ": " + archivo.name)
                 except Exception:
