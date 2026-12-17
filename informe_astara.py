@@ -904,6 +904,24 @@ if HAY_PDFS:
             st.text_area("Orden de Trabajo", clasificacion["pdf_orden"], height=160,
                          key=f"texto_leido_orden_{firma_pdfs[:8]}", disabled=True)
 
+with st.expander("Asistente de redacción (sin IA de pago)"):
+    st.caption("Introduce hechos confirmados. No se inventan pruebas ni resultados.")
+    for campo, titulo, prefijo in [
+        ("queja_cliente", "Síntoma", "Cliente informa: "),
+        ("diagnostico_tecnico", "Hallazgo confirmado", "Durante la inspección se constata: "),
+        ("trabajo_realizado", "Intervención efectuada", "Trabajo realizado: "),
+    ]:
+        nota = st.text_input(titulo, key="nota_astara_" + campo)
+        if st.button("Usar redacción", key="redactar_" + campo, disabled=not nota.strip()):
+            st.session_state["campo_" + campo] = prefijo + nota.strip().rstrip(".") + "."
+    if HAY_PDFS:
+        import re
+        for campo, patron in [("vin", r"(?i)\b[A-HJ-NPR-Z0-9]{17}\b"), ("km", r"(?i)(?:Kmts|Kilómetros)\s*:?\s*([\d.]+)")]:
+            actual = re.sub(r"[^A-Z0-9]", "", str(st.session_state.get("campo_" + campo, "")).upper())
+            candidatos = re.findall(patron, clasificacion["pdf_garantias"] or "")
+            if actual and candidatos and actual not in [re.sub(r"[^A-Z0-9]", "", c.upper()) for c in candidatos]:
+                st.warning("Revisar posible discrepancia en " + campo + " entre documentos.")
+
 with st.container(border=True):
     st.text_area(
         "1) ¿Cuál fue la queja del cliente?",
