@@ -286,4 +286,16 @@ def extraer_valores(clasificacion: dict) -> dict:
         "diagnostico_tecnico": datos_garantias.get("diagnostico_tecnico_garantias", ""),
         "repuestos_usados": datos_garantias.get("repuestos_usados_garantias", ""),
     }
+    # Preferir la descripción explícita de la OT y no confundir reparación con diagnóstico.
+    orden = clasificacion["pdf_orden"] or ""
+    garantia = clasificacion["pdf_garantias"] or ""
+    m = re.search(r"(?im)^\s*RECALL[ \t]+([^\n\r]+)", orden)
+    if m:
+        valores["queja_cliente"] = "Cliente informa: " + m.group(1).strip()
+    elif datos_ot["queja_cliente"]:
+        valores["queja_cliente"] = datos_ot["queja_cliente"]
+    m = re.search(r"(?im)^\s*(cambio[ \t]+[^\n\r]+)", garantia)
+    if m and not valores["trabajo_realizado"]:
+        valores["trabajo_realizado"] = "Trabajo registrado: " + m.group(1).strip()
+    valores["diagnostico_tecnico"] = datos_ot["diagnostico_tecnico"]
     return valores
