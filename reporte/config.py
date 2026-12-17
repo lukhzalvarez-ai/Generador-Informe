@@ -53,17 +53,17 @@ N_FOTOS_PRIORITARIAS = 2                 # las 2 primeras fotos priorizan calida
 # (lado máximo en px, calidad JPEG). El nivel 0 equivale a la calidad
 # original de la app (resolución completa, calidad 88).
 NIVELES_PRIORITARIAS = [
-    (4096, 92),
-    (3200, 90),
-    (2560, 88),
-    (2048, 85),
+    (2400, 90),
+    (2200, 88),
+    (2000, 87),
+    (1600, 85),
 ]
 
 NIVELES_SECUNDARIAS = [
-    (4096, 88),   # sin ahorro: igual que antes
-    (3000, 85),
-    (2400, 83),
-    (2000, 80),
+    (2000, 85),   # resolución inicial optimizada
+    (1800, 84),
+    (1700, 83),
+    (1650, 80),
     (1600, 78),
     (1366, 75),
     (1152, 72),
